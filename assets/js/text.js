@@ -20,7 +20,7 @@ $(function() {
 });
 $(function() {
   $(".typed").typed({
-      strings: ['Hio Maybe Buildbot ', "willow ", "Russia ", "Wanna P404 ", "14 y.o "],
+      strings: ['Android Developer ', "joyeuse ", "Indonesia ", "Alchemist btw ", "20 y.o "],
       typeSpeed: 100,
       loop: true,
       cursorChar: "|",
