@@ -20,7 +20,7 @@ $(function() {
 });
 $(function() {
   $(".typed").typed({
-      strings: ['Android Developer ', "joyeuse ", "Indonesia ", "Alchemist btw ", "20 y.o "],
+      strings: ["Chemistry Student at Andalas University", "Android Developer", "Backend Dev Addict", "Indonesia", "20 y.o"],
       typeSpeed: 100,
       loop: true,
       cursorChar: "|",
