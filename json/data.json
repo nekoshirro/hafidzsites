@@ -1,0 +1,52 @@
+{
+  "Projects": [
+    {
+      "show": true,
+      "title": "Essential Oil Analysis from Kecombrang Leaves",
+      "desc": [
+        "Undergraduate thesis research focusing on the isolation and characterization of essential oils from Kecombrang leaves (Etlingera elatior (Jack) R.M.Sm). The study optimized hydrodistillation process parameters to maximize extraction yield and purity of the essential oil components.",
+        "Investigated the relationship between molecular composition — identified via GC-MS analysis — and antimicrobial efficacy against selected bacterial strains. The findings provide a scientific foundation for the potential application of Kecombrang essential oil as a natural antibacterial agent and contribute to sustainable biomass utilization research."
+      ],
+      "year": "2024",
+      "preview": "",
+      "code": "",
+      "thumbnail": "/image/projects/placeholder/blur.jpg",
+      "images": [
+        "/image/projects/placeholder/blur.jpg"
+      ],
+      "tech": [
+        "GC-MS",
+        "Hydrodistillation",
+        "UV-Vis Spectroscopy",
+        "Antibacterial Testing",
+        "Natural Product Chemistry"
+      ],
+      "slug": "kecombrang-essential-oil",
+      "category": [1]
+    },
+    {
+      "show": true,
+      "title": "Industrial Quality Assurance — PT Semen Padang",
+      "desc": [
+        "Internship project in the Quality Assurance division of PT Semen Padang, one of Indonesia's major cement manufacturers. Monitored industrial-scale production processes and ensured chemical consistency of raw materials throughout the manufacturing pipeline.",
+        "Operated advanced characterization instruments including Bomb Calorimeter and Alpine Air Jet Sieve to ensure compliance with rigorous industrial standards. Applied mass balance principles in quality control procedures to minimize production variability, achieving an Excellent performance rating of 92/100 for technical precision and laboratory discipline."
+      ],
+      "year": "2024",
+      "preview": "",
+      "code": "",
+      "thumbnail": "/image/projects/placeholder/blur.jpg",
+      "images": [
+        "/image/projects/placeholder/blur.jpg"
+      ],
+      "tech": [
+        "Bomb Calorimeter",
+        "Alpine Air Jet Sieve",
+        "Mass Balance",
+        "Quality Control",
+        "Process Monitoring"
+      ],
+      "slug": "qa-semen-padang",
+      "category": [1]
+    }
+  ]
+}
