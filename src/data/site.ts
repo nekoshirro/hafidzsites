@@ -186,6 +186,7 @@ export const siteConfig: SiteConfig = {
       current: false,
     },
   ],
+  /* Skills section temporarily disabled (revert commit or uncomment to restore):
   skills: [
     {
       id: 'chemistry',
@@ -244,6 +245,7 @@ export const siteConfig: SiteConfig = {
       ],
     },
   ],
+  */
   socials: [
     {
       platform: 'github',
