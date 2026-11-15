@@ -1661,9 +1661,16 @@ img {
 .foot {
   color: var(--md-sys-color-on-surface-variant);
   letter-spacing: 0.25px;
-  padding: 8px 0 max(16px, calc(8px + env(safe-area-inset-bottom, 0px)));
+  padding: 8px 0 max(20px, calc(12px + env(safe-area-inset-bottom, 0px)));
   font-size: 14px;
   line-height: 20px;
+}
+
+.foot-wrap {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  display: flex;
 }
 
 .foot-in {
@@ -1673,12 +1680,30 @@ img {
   display: flex;
 }
 
+.foot-copy {
+  color: var(--md-sys-color-on-surface-variant);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  display: flex;
+}
+
+.foot-copy-ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  display: inline-block;
+}
+
 .foot a {
   color: var(--md-sys-color-on-surface-variant);
   text-decoration: underline;
   text-decoration-color: var(--md-sys-color-outline);
   text-underline-offset: 3px;
-  padding: 10px 0;
+  padding: 6px 0;
   display: inline-block;
 }
 
