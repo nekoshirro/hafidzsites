@@ -126,14 +126,7 @@ const materialSymbolsHref = `https://fonts.googleapis.com/css2?family=Material+S
           location.pathname === '/' &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
         ) {
-          try {
-            if (!localStorage.getItem('wave-seen')) {
-              localStorage.setItem('wave-seen', '1');
-              root.classList.add('wave-intro');
-            }
-          } catch {
-            // Storage unavailable
-          }
+          root.classList.add('wave-intro');
         }
 
         const trim = (p) => p.replace(/\/+$/, '') || '/';
