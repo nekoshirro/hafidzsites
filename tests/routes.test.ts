@@ -62,12 +62,20 @@ function makeContext(options: {
   } as unknown as APIContext;
 }
 
-describe('built Cloudflare Worker output', () => {
+describe('built Cloudflare Worker output and dual-target adapter config', () => {
   it('emits SSR worker bundle and Cloudflare routing manifest', () => {
     const workerEntry = path.join(DIST_DIR, '_worker.js', 'index.js');
     const routesManifest = path.join(DIST_DIR, '_routes.json');
     expect(fs.existsSync(workerEntry), `Missing worker entrypoint: ${workerEntry}`).toBe(true);
     expect(fs.existsSync(routesManifest), `Missing routes manifest: ${routesManifest}`).toBe(true);
+  });
+
+  it('configures @astrojs/vercel on Vercel and memory session driver in astro.config.mjs', () => {
+    const astroConfig = fs.readFileSync(path.resolve(process.cwd(), 'astro.config.mjs'), 'utf-8');
+    expect(astroConfig).toContain("import vercel from '@astrojs/vercel'");
+    expect(astroConfig).toContain("import cloudflare from '@astrojs/cloudflare'");
+    expect(astroConfig).toContain('process.env.VERCEL');
+    expect(astroConfig).toContain("driver: 'memory'");
   });
 });
 

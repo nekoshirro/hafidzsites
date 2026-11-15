@@ -5,7 +5,7 @@ import eslintPluginAstro from 'eslint-plugin-astro';
 
 export default [
   {
-    ignores: ['dist/**', '.astro/**', '.wrangler/**', 'node_modules/**', 'coverage/**'],
+    ignores: ['dist/**', '.astro/**', '.vercel/**', '.wrangler/**', 'node_modules/**', 'coverage/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

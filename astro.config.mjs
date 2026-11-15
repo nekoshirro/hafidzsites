@@ -1,17 +1,28 @@
-import { defineConfig } from 'astro/config';
+import { defineConfig, passthroughImageService } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import vercel from '@astrojs/vercel';
+
+const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 
 export default defineConfig({
   output: 'server',
   security: {
     checkOrigin: false,
   },
-  adapter: cloudflare({
-    platformProxy: {
-      enabled: true,
-    },
-    imageService: 'passthrough',
-  }),
+  session: {
+    driver: 'memory',
+  },
+  image: {
+    service: passthroughImageService(),
+  },
+  adapter: isVercel
+    ? vercel()
+    : cloudflare({
+        platformProxy: {
+          enabled: true,
+        },
+        imageService: 'passthrough',
+      }),
   trailingSlash: 'never',
   markdown: {
     shikiConfig: {
