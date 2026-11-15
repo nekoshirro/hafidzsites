@@ -7,6 +7,7 @@
 html {
   color-scheme: light dark;
   background: var(--md-sys-color-surface);
+  scrollbar-color: var(--md-sys-color-outline-variant) var(--md-sys-color-surface);
   -webkit-text-size-adjust: 100%;
   overflow-x: clip;
 }
@@ -316,28 +317,6 @@ img {
   inset: 4px;
 }
 
-@media (pointer: coarse) {
-  .btn,
-  .back {
-    min-height: 44px;
-    height: 48px;
-  }
-
-  .theme-btn,
-  .song-ext {
-    min-width: 44px;
-    min-height: 44px;
-    width: 44px;
-    height: 44px;
-  }
-
-  .studio-tab,
-  .seg,
-  .seg-btn {
-    min-height: 44px;
-  }
-}
-
 /* App Bar */
 .appbar {
   z-index: 20;
@@ -356,8 +335,9 @@ img {
 .appbar-in {
   max-width: calc(var(--col) + var(--gutter) * 2);
   min-height: 64px;
-  padding: 0 max(calc(var(--gutter) - 12px), env(safe-area-inset-right, 0px)) 0
+  padding: 4px max(calc(var(--gutter) - 12px), env(safe-area-inset-right, 0px)) 4px
     max(var(--gutter), env(safe-area-inset-left, 0px));
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin: 0 auto;
@@ -367,7 +347,9 @@ img {
 
 .brand {
   border-radius: var(--md-sys-shape-corner-full);
-  min-width: 0;
+  flex: 1 1 96px;
+  min-width: 96px;
+  max-width: fit-content;
   height: 48px;
   color: var(--md-sys-color-on-surface);
   align-items: center;
@@ -389,7 +371,11 @@ img {
 }
 
 .nav {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 2px;
   margin-left: auto;
@@ -698,9 +684,27 @@ img {
   transform: translate(-50%, 4px);
 }
 
+.soc-item:first-child .tip {
+  left: 0;
+  transform: translate(0, 4px);
+}
+
+.soc-item:last-child .tip,
+.soc-item:nth-last-child(2) .tip {
+  left: auto;
+  right: 0;
+  transform: translate(0, 4px);
+}
+
 .soc:focus-visible + .tip {
   opacity: 1;
   transform: translate(-50%);
+}
+
+.soc-item:first-child .soc:focus-visible + .tip,
+.soc-item:last-child .soc:focus-visible + .tip,
+.soc-item:nth-last-child(2) .soc:focus-visible + .tip {
+  transform: translate(0);
 }
 
 @media (hover: hover) {
@@ -708,6 +712,12 @@ img {
     opacity: 1;
     transition-delay: 0.3s;
     transform: translate(-50%);
+  }
+
+  .soc-item:first-child .soc:hover + .tip,
+  .soc-item:last-child .soc:hover + .tip,
+  .soc-item:nth-last-child(2) .soc:hover + .tip {
+    transform: translate(0);
   }
 }
 
@@ -1658,7 +1668,7 @@ img {
 }
 
 .app.has-fab .foot {
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Badges, Drafts & Row Actions */
@@ -2193,14 +2203,17 @@ select.tf-in optgroup {
 .ed-bar {
   z-index: 20;
   background: var(--md-sys-color-surface-container);
+  padding-top: env(safe-area-inset-top, 0px);
   position: sticky;
   top: 0;
 }
 
 .ed-bar-in {
   max-width: calc(var(--col) + var(--gutter) * 2);
-  height: 64px;
-  padding: 0 calc(var(--gutter) - 16px);
+  min-height: 64px;
+  padding: 0 max(calc(var(--gutter) - 8px), env(safe-area-inset-right, 0px)) 0
+    max(calc(var(--gutter) - 8px), env(safe-area-inset-left, 0px));
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0 auto;
@@ -2365,7 +2378,8 @@ select.tf-in optgroup {
 
 .ed-actions-in {
   max-width: calc(var(--col) + var(--gutter) * 2);
-  padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 12px max(var(--gutter), env(safe-area-inset-right, 0px))
+    calc(12px + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
@@ -2418,6 +2432,7 @@ select.tf-in optgroup {
 
 .studio-subhead {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -2450,6 +2465,7 @@ select.tf-in optgroup {
 .check-row {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 10px;
   cursor: pointer;
   color: var(--md-sys-color-on-surface);
@@ -2585,6 +2601,7 @@ select.tf-in optgroup {
 }
 
 .cover-field {
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   display: flex;
@@ -2629,11 +2646,11 @@ select.tf-in optgroup {
 }
 
 .app.has-fab .snack-layer {
-  bottom: 96px;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
 .app.is-editor .snack-layer {
-  bottom: 88px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
 .snackbar {
@@ -2677,6 +2694,29 @@ select.tf-in optgroup {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .back {
+    min-height: 44px;
+    height: 48px;
+  }
+
+  .theme-btn,
+  .song-ext {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .studio-tab,
+  .seg,
+  .seg-btn,
+  .check-row {
+    min-height: 44px;
   }
 }
 

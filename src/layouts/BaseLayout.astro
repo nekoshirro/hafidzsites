@@ -99,6 +99,10 @@ const materialSymbolsHref = `https://fonts.googleapis.com/css2?family=Material+S
           const savedTheme = localStorage.getItem('theme-pref');
           if (savedTheme === 'light' || savedTheme === 'dark') {
             root.dataset.theme = savedTheme;
+            const color = savedTheme === 'light' ? '#f6f9ff' : '#0c131d';
+            document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+              meta.setAttribute('content', color);
+            });
           }
         } catch {
           // Storage unavailable
