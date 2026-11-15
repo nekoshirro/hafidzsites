@@ -1264,7 +1264,7 @@ img {
   }
 
   .skill-group:hover .skill-group-ic {
-    transform: scale(1.08) rotate(-5deg);
+    transform: scale(1.08);
   }
 
   .skill-item:hover {
@@ -1887,11 +1887,11 @@ img {
   }
 
   .brand:hover .av {
-    transform: scale(1.08) rotate(-4deg);
+    transform: scale(1.08);
   }
 
   .hero-av:hover {
-    transform: translateY(-4px) scale(1.04) rotate(-2deg);
+    transform: translateY(-4px) scale(1.04);
     border-radius: 34px;
   }
 
@@ -1908,7 +1908,7 @@ img {
   }
 
   .chip:hover .chip-ic {
-    transform: scale(1.16) rotate(-8deg);
+    transform: scale(1.14);
   }
 
   .soc:hover {
@@ -1922,7 +1922,7 @@ img {
   }
 
   .edu-row:hover .edu-ic {
-    transform: scale(1.08) rotate(-5deg);
+    transform: scale(1.08);
   }
 
   .edu-row:hover .edu-title {
@@ -1939,7 +1939,7 @@ img {
   }
 
   .device-row:hover .device-ic {
-    transform: scale(1.08) rotate(-4deg);
+    transform: scale(1.08);
   }
 
   .device-row:hover .song-title {
