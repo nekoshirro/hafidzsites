@@ -1,0 +1,124 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { isAuthConfigured, sanitizeNextPath } from '../lib/auth';
+import { getAuthEnv, getRepository } from '../lib/context';
+
+export const prerender = false;
+
+const nextPath = sanitizeNextPath(Astro.url.searchParams.get('next'), '/studio');
+if (Astro.locals.auth?.isAuthenticated) {
+  return Astro.redirect(nextPath, 302);
+}
+
+const repo = getRepository(Astro.locals);
+const profile = await repo.getProfile();
+const authEnv = getAuthEnv(Astro.locals);
+const configured = isAuthConfigured(authEnv);
+const hasError = Astro.url.searchParams.get('error') === 'invalid';
+---
+
+<BaseLayout title="Sign in" profile={profile}>
+  <div class="col login-wrap">
+    <h1 class="page-h reveal">Studio sign in</h1>
+    <p class="muted reveal">
+      Sign in to customize your profile, devices, projects, music, and writing.
+    </p>
+
+    {
+      !configured && (
+        <p class="tf-support is-error reveal" style="padding-left: 0; margin-bottom: 16px;">
+          <span class="ms" aria-hidden="true">
+            error
+          </span>
+          <span>
+            Authentication is not configured. Set ADMIN_PASSWORD and SESSION_SECRET (16+ chars) in
+            .dev.vars or Cloudflare Worker secrets.
+          </span>
+        </p>
+      )
+    }
+
+    <form class="login-form reveal" method="post" action="/api/auth/login">
+      <input type="hidden" name="next" value={nextPath} />
+
+      <div class="tf">
+        <input
+          id="login-user"
+          class="tf-in"
+          name="username"
+          type="text"
+          autocomplete="username"
+          placeholder=" "
+          required
+        />
+        <label class="tf-label" for="login-user">
+          Username
+        </label>
+      </div>
+
+      <div class:list={['tf', 'tf-trail', { 'has-error': hasError }]}>
+        <input
+          id="login-pass"
+          class="tf-in"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder=" "
+          required
+          aria-describedby={hasError ? 'login-err' : undefined}
+        />
+        <label class="tf-label" for="login-pass">
+          Password
+        </label>
+        <button
+          id="toggle-pass-btn"
+          class="icon-btn tf-trail-btn sl ripple"
+          type="button"
+          aria-label="Show password"
+          aria-pressed="false"
+        >
+          <span class="ms" aria-hidden="true" data-pass-ic>
+            visibility
+          </span>
+        </button>
+        {
+          hasError && (
+            <p id="login-err" class="tf-support is-error">
+              <span class="ms" aria-hidden="true">
+                error
+              </span>
+              <span>Invalid username or password.</span>
+            </p>
+          )
+        }
+      </div>
+
+      <div class="dlg-actions" style="margin-top: 8px;">
+        <a class="btn btn-text sl ripple" href="/">
+          Back home
+        </a>
+        <button class="btn btn-filled sl ripple" type="submit" disabled={!configured}>
+          <span class="ms" aria-hidden="true">
+            login
+          </span>
+          Sign in
+        </button>
+      </div>
+    </form>
+  </div>
+</BaseLayout>
+
+<script>
+  const passInput = document.querySelector<HTMLInputElement>('#login-pass');
+  const toggleBtn = document.querySelector<HTMLButtonElement>('#toggle-pass-btn');
+  const iconEl = toggleBtn?.querySelector<HTMLElement>('[data-pass-ic]');
+
+  toggleBtn?.addEventListener('click', () => {
+    if (!passInput || !iconEl) return;
+    const nextVisible = passInput.type === 'password';
+    passInput.type = nextVisible ? 'text' : 'password';
+    toggleBtn.setAttribute('aria-pressed', String(nextVisible));
+    toggleBtn.setAttribute('aria-label', nextVisible ? 'Hide password' : 'Show password');
+    iconEl.textContent = nextVisible ? 'visibility_off' : 'visibility';
+  });
+</script>

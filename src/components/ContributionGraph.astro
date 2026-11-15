@@ -1,0 +1,68 @@
+---
+import type { ContributionGraphData } from '../lib/github';
+
+interface Props {
+  graph: ContributionGraphData;
+}
+
+const { graph } = Astro.props;
+const unitLabel = graph.total === 1 ? 'contribution' : 'contributions';
+const summaryLabel = `${graph.total} ${unitLabel} on GitHub in the last year`;
+const footerLabel = `${graph.total} ${unitLabel} in the last year`;
+---
+
+<div class="cc">
+  <div class="cc-scroll">
+    <svg
+      class="cc-grid"
+      viewBox="0 0 634 98"
+      width="634"
+      height="98"
+      role="img"
+      aria-label={summaryLabel}
+    >
+      {
+        graph.months.map((month) => (
+          <text class="cc-month" x={month.x} y="10">
+            {month.label}
+          </text>
+        ))
+      }
+      {
+        graph.cells.map((cell) => (
+          <rect
+            class={`cc-l${cell.level}`}
+            x={cell.x}
+            y={cell.y}
+            width="10"
+            height="10"
+            rx="2"
+          >
+            <title>{cell.title}</title>
+          </rect>
+        ))
+      }
+    </svg>
+  </div>
+  <div class="cc-foot">
+    <a
+      class="cc-total"
+      href={graph.profileUrl}
+      target="_blank"
+      rel="me noopener noreferrer"
+    >
+      {footerLabel}
+    </a>
+    <span class="cc-legend" aria-hidden="true">
+      Less
+      <svg viewBox="0 0 58 10" width="58" height="10">
+        <rect class="cc-l0" x="0" width="10" height="10" rx="2"></rect>
+        <rect class="cc-l1" x="12" width="10" height="10" rx="2"></rect>
+        <rect class="cc-l2" x="24" width="10" height="10" rx="2"></rect>
+        <rect class="cc-l3" x="36" width="10" height="10" rx="2"></rect>
+        <rect class="cc-l4" x="48" width="10" height="10" rx="2"></rect>
+      </svg>
+      More
+    </span>
+  </div>
+</div>

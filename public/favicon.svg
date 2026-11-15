@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .bg { fill: #222b38; }
+    .ring { stroke: #3d4758; }
+    .fg { fill: #82b1ff; }
+    @media (prefers-color-scheme: light) {
+      .bg { fill: #dee8f7; }
+      .ring { stroke: #bcc7dc; }
+      .fg { fill: #0058be; }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="32"/>
+  <circle class="ring" cx="32" cy="32" r="30" fill="none" stroke-width="2"/>
+  <path class="fg" d="M32 16c4.42 0 8 3.58 8 8s-3.58 8-8 8-8-3.58-8-8 3.58-8 8-8zm0 20c8.84 0 16 3.58 16 8v4H16v-4c0-4.42 7.16-8 16-8z"/>
+</svg>

@@ -1,0 +1,66 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostRow from '../../components/PostRow.astro';
+import { getRepository } from '../../lib/context';
+import { estimateReadingTime } from '../../lib/format';
+
+export const prerender = false;
+
+const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
+const repo = getRepository(Astro.locals);
+const [profile, posts] = await Promise.all([
+  repo.getProfile(),
+  repo.listPosts({ includeDrafts: isAuthenticated }),
+]);
+---
+
+<BaseLayout title="Writing" profile={profile} activeNav="writing" hasFab={isAuthenticated}>
+  <div class="col page">
+    <h1 class="page-h reveal">Writing</h1>
+    {
+      posts.length > 0 ? (
+        <ul class="list">
+          {posts.map((post) => (
+            <PostRow
+              slug={post.slug}
+              title={post.title}
+              description={post.description}
+              pubDate={post.pubDate}
+              draft={post.draft}
+              readingTimeMinutes={estimateReadingTime(post.body, post.readingTime ?? undefined)}
+              wrapRow={true}
+              showActions={isAuthenticated}
+            />
+          ))}
+        </ul>
+      ) : (
+        <div class="empty reveal">
+          <span class="ms empty-ic" aria-hidden="true">
+            edit_note
+          </span>
+          <p class="empty-t">Nothing written yet.</p>
+          <p class="empty-line">Create your first post in Studio.</p>
+          {isAuthenticated && (
+            <a class="btn btn-tonal sl ripple" href="/studio/new">
+              <span class="ms" aria-hidden="true">
+                add
+              </span>
+              New post
+            </a>
+          )}
+        </div>
+      )
+    }
+  </div>
+
+  {
+    isAuthenticated && (
+      <a class="fab sl ripple" href="/studio/new">
+        <span class="ms" aria-hidden="true">
+          edit_note
+        </span>
+        New post
+      </a>
+    )
+  }
+</BaseLayout>

@@ -1,0 +1,175 @@
+---
+import type { SongItem } from '../data/site';
+import { formatDuration } from '../lib/format';
+
+interface Props {
+  song: SongItem;
+  index?: number;
+  showActions?: boolean;
+}
+
+const { song, index, showActions = false } = Astro.props;
+const durationLabel = formatDuration(song.durationSeconds);
+
+const YT_PREVIEW_MAP: Record<string, string> = {
+  TPtDSoNWfAI: '/audio/songs/umikaze.m4a',
+  w7xL_KKwmGE: '/audio/songs/romeo.m4a',
+  '9C178An_B_I': '/audio/songs/seventeens-song.m4a',
+  avJItIWEUGg: '/audio/songs/kiseki-miraie.m4a',
+  saDmN2f3HI0: '/audio/songs/grand-escape.m4a',
+  _8y3xjuA3Ng: '/audio/songs/its-okay-you-can-rest-now.m4a',
+};
+
+function resolvePreviewUrl(item: SongItem): string | undefined {
+  if (item.previewUrl) return item.previewUrl;
+  const match = item.url.match(/[?&]v=([a-zA-Z0-9_-]{6,})/);
+  if (match?.[1] && YT_PREVIEW_MAP[match[1]]) {
+    return YT_PREVIEW_MAP[match[1]];
+  }
+  return undefined;
+}
+
+const previewUrl = resolvePreviewUrl(song);
+---
+
+{
+  previewUrl ? (
+    <div class="song-row song-row-interactive" data-song-row data-preview-src={previewUrl}>
+      <button
+        type="button"
+        class="song-play-area sl ripple"
+        data-song-toggle={previewUrl}
+        aria-pressed="false"
+        aria-label={`Play chorus preview of ${song.title} by ${song.artist}`}
+        title="Click to play/pause chorus preview"
+      >
+        {typeof index === 'number' && <span class="song-n">{index}</span>}
+        <span class="song-cover">
+          {song.cover ? (
+            <img
+              src={song.cover}
+              alt=""
+              width="48"
+              height="48"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <span class="ms" aria-hidden="true">
+              music_note
+            </span>
+          )}
+          <span class="song-cover-badge" aria-hidden="true">
+            <span class="song-play-pill">
+              <svg
+                class="song-svg song-ic-play"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="currentColor"
+              >
+                <path d="M8 6.82v10.36c0 .79.87 1.27 1.54.84l8.14-5.18a1 1 0 0 0 0-1.69L9.54 5.98A.998.998 0 0 0 8 6.82z" />
+              </svg>
+              <svg
+                class="song-svg song-ic-pause"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="currentColor"
+              >
+                <path d="M8 19c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2v10c0 1.1.9 2 2 2zm6-12v10c0 1.1.9 2 2 2s2-.9 2-2V7c0-1.1-.9-2-2-2s-2 .9-2 2z" />
+              </svg>
+            </span>
+          </span>
+        </span>
+        <span class="song-text">
+          <span class="song-title">{song.title}</span>
+          <span class="song-artist">{song.artist}</span>
+        </span>
+        <span class="song-len" data-song-duration={durationLabel}>
+          <span class="sr-only">Length: </span>
+          <span data-song-time>{durationLabel}</span>
+        </span>
+      </button>
+      <a
+        class="icon-btn song-ext sl ripple"
+        href={song.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Open ${song.title} in YouTube Music (opens in a new tab)`}
+        title="Open in YouTube Music"
+      >
+        <span class="ms song-out" aria-hidden="true">
+          open_in_new
+        </span>
+      </a>
+    </div>
+  ) : (
+    <a
+      class="song-row sl ripple"
+      href={song.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {typeof index === 'number' && <span class="song-n">{index}</span>}
+      <span class="song-cover">
+        {song.cover ? (
+          <img
+            src={song.cover}
+            alt=""
+            width="48"
+            height="48"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <span class="ms" aria-hidden="true">
+            music_note
+          </span>
+        )}
+      </span>
+      <span class="song-text">
+        <span class="song-title">{song.title}</span>
+        <span class="song-artist">{song.artist}</span>
+      </span>
+      <span class="song-len">
+        <span class="sr-only">Length: </span>
+        {durationLabel}
+      </span>
+      <span class="ms song-out" aria-hidden="true">
+        open_in_new
+      </span>
+      <span class="sr-only">(opens in a new tab)</span>
+    </a>
+  )
+}
+
+{
+  showActions && song.id && (
+    <div class="row-actions">
+      <button
+        class="icon-btn sl ripple"
+        type="button"
+        data-edit-song={JSON.stringify(song)}
+        aria-label={`Edit ${song.title}`}
+        title="Edit song"
+      >
+        <span class="ms" aria-hidden="true">
+          edit
+        </span>
+      </button>
+      <button
+        class="icon-btn btn-danger sl ripple"
+        type="button"
+        data-delete-song={song.id}
+        data-title={song.title}
+        aria-label={`Remove ${song.title}`}
+        title="Remove song"
+      >
+        <span class="ms" aria-hidden="true">
+          delete
+        </span>
+      </button>
+    </div>
+  )
+}

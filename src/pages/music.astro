@@ -1,0 +1,260 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SongRow from '../components/SongRow.astro';
+import { getRepository } from '../lib/context';
+
+export const prerender = false;
+
+const repo = getRepository(Astro.locals);
+const [profile, songs] = await Promise.all([repo.getProfile(), repo.listSongs()]);
+const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
+---
+
+<BaseLayout title="Music" profile={profile}>
+  <div class="col page">
+    <h1 class="page-h reveal">Music</h1>
+
+    {
+      isAuthenticated && (
+        <div class="music-tools reveal">
+          <button id="add-song-btn" class="btn btn-tonal sl ripple" type="button">
+            <span class="ms" aria-hidden="true">
+              add
+            </span>
+            Add song
+          </button>
+        </div>
+      )
+    }
+
+    {
+      songs.length > 0 ? (
+        <ol class="list song-list">
+          {songs.map((song, idx) => (
+            <li class="row-wrap reveal">
+              <SongRow song={song} index={idx + 1} showActions={isAuthenticated} />
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div class="empty reveal">
+          <span class="ms empty-ic" aria-hidden="true">
+            music_note
+          </span>
+          <p class="empty-t">No songs yet.</p>
+          <p class="empty-line">Add tracks in Studio to display your playlist.</p>
+        </div>
+      )
+    }
+  </div>
+
+  {
+    isAuthenticated && (
+      <dialog id="song-dialog" class="dialog song-dlg" aria-labelledby="song-dlg-h">
+        <h2 id="song-dlg-h" class="dlg-h" data-song-dlg-title>
+          Add song
+        </h2>
+        <form id="song-form" class="song-form">
+          <input type="hidden" name="id" />
+          <div class="tf">
+            <input
+              id="song-title"
+              class="tf-in"
+              name="title"
+              type="text"
+              placeholder=" "
+              required
+              maxlength="160"
+            />
+            <label class="tf-label" for="song-title">
+              Title
+            </label>
+          </div>
+
+          <div class="tf">
+            <input
+              id="song-artist"
+              class="tf-in"
+              name="artist"
+              type="text"
+              placeholder=" "
+              required
+              maxlength="160"
+            />
+            <label class="tf-label" for="song-artist">
+              Artist
+            </label>
+          </div>
+
+          <div class="tf">
+            <input
+              id="song-duration"
+              class="tf-in"
+              name="duration"
+              type="text"
+              placeholder=" "
+              required
+            />
+            <label class="tf-label" for="song-duration">
+              Duration (e.g. 2:27 or 147)
+            </label>
+          </div>
+
+          <div class="tf">
+            <input
+              id="song-url"
+              class="tf-in"
+              name="url"
+              type="url"
+              placeholder=" "
+              required
+            />
+            <label class="tf-label" for="song-url">
+              Track URL
+            </label>
+          </div>
+
+          <div class="tf">
+            <input
+              id="song-cover"
+              class="tf-in"
+              name="cover"
+              type="text"
+              placeholder=" "
+            />
+            <label class="tf-label" for="song-cover">
+              Cover image URL (optional)
+            </label>
+          </div>
+
+          <p id="song-form-err" class="tf-support is-error" hidden></p>
+
+          <div class="dlg-actions">
+            <button id="song-cancel-btn" class="btn btn-text sl ripple" type="button">
+              Cancel
+            </button>
+            <button class="btn btn-filled sl ripple" type="submit">
+              Save
+            </button>
+          </div>
+        </form>
+      </dialog>
+    )
+  }
+</BaseLayout>
+
+<script>
+  import { confirmDialog, showSnackbar } from '../scripts/ui';
+  import { formatDuration, parseDurationInput } from '../lib/format';
+
+  const dlg = document.querySelector<HTMLDialogElement>('#song-dialog');
+  const form = document.querySelector<HTMLFormElement>('#song-form');
+  const errEl = document.querySelector<HTMLElement>('#song-form-err');
+  const titleEl = document.querySelector<HTMLElement>('[data-song-dlg-title]');
+
+  function openSongDialog(song?: {
+    id?: string;
+    title?: string;
+    artist?: string;
+    durationSeconds?: number;
+    url?: string;
+    cover?: string;
+  }): void {
+    if (!dlg || !form || !errEl || !titleEl) return;
+    errEl.hidden = true;
+    errEl.textContent = '';
+    titleEl.textContent = song?.id ? 'Edit song' : 'Add song';
+
+    (form.elements.namedItem('id') as HTMLInputElement).value = song?.id ?? '';
+    (form.elements.namedItem('title') as HTMLInputElement).value = song?.title ?? '';
+    (form.elements.namedItem('artist') as HTMLInputElement).value = song?.artist ?? '';
+    (form.elements.namedItem('duration') as HTMLInputElement).value =
+      typeof song?.durationSeconds === 'number' ? formatDuration(song.durationSeconds) : '';
+    (form.elements.namedItem('url') as HTMLInputElement).value = song?.url ?? '';
+    (form.elements.namedItem('cover') as HTMLInputElement).value = song?.cover ?? '';
+    dlg.showModal();
+  }
+
+  document.querySelector('#add-song-btn')?.addEventListener('click', () => {
+    openSongDialog();
+  });
+
+  document.querySelector('#song-cancel-btn')?.addEventListener('click', () => {
+    dlg?.close();
+  });
+
+  document.addEventListener('click', async (event) => {
+    const target = event.target as Element | null;
+    const editBtn = target?.closest<HTMLElement>('[data-edit-song]');
+    if (editBtn) {
+      const raw = editBtn.dataset.editSong;
+      if (raw) {
+        openSongDialog(JSON.parse(raw));
+      }
+      return;
+    }
+
+    const delBtn = target?.closest<HTMLElement>('[data-delete-song]');
+    if (delBtn) {
+      const id = delBtn.dataset.deleteSong ?? '';
+      const name = delBtn.dataset.title ?? 'song';
+      const ok = await confirmDialog({
+        icon: 'delete',
+        title: 'Remove song?',
+        body: `“${name}” will be removed from your playlist.`,
+        confirm: 'Remove',
+        cancel: 'Cancel',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/songs/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }).catch(() => null);
+      if (res?.ok) {
+        window.location.href = '/music?m=song-deleted';
+      } else {
+        showSnackbar('Couldn’t remove song.');
+      }
+    }
+  });
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!errEl) return;
+    errEl.hidden = true;
+
+    const durationRaw = (form.elements.namedItem('duration') as HTMLInputElement).value;
+    const durationSeconds = parseDurationInput(durationRaw);
+    if (durationSeconds === null) {
+      errEl.textContent = 'Enter duration as m:ss (e.g. 2:27) or total seconds.';
+      errEl.hidden = false;
+      return;
+    }
+
+    const id = (form.elements.namedItem('id') as HTMLInputElement).value.trim();
+    const payload = {
+      title: (form.elements.namedItem('title') as HTMLInputElement).value.trim(),
+      artist: (form.elements.namedItem('artist') as HTMLInputElement).value.trim(),
+      durationSeconds,
+      url: (form.elements.namedItem('url') as HTMLInputElement).value.trim(),
+      cover: (form.elements.namedItem('cover') as HTMLInputElement).value.trim(),
+    };
+
+    const endpoint = id ? `/api/songs/${encodeURIComponent(id)}` : '/api/songs';
+    const method = id ? 'PATCH' : 'POST';
+
+    const res = await fetch(endpoint, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+
+    if (!res?.ok) {
+      const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+      errEl.textContent = body?.error ?? 'Failed to save song.';
+      errEl.hidden = false;
+      return;
+    }
+
+    window.location.href = '/music?m=song-saved';
+  });
+</script>

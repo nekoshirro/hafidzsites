@@ -1,0 +1,102 @@
+---
+import type { ProjectItem } from '../data/site';
+
+interface Props {
+  project: ProjectItem;
+  showActions?: boolean;
+}
+
+const { project, showActions = false } = Astro.props;
+const isExternalUrl = (url: string): boolean => /^https?:\/\//i.test(url);
+---
+
+<li class:list={[showActions ? 'row-wrap reveal' : 'reveal']}>
+  <article class="project-row">
+    <div class="project-head">
+      <span class="pr-title">{project.title}</span>
+      <span
+        class:list={[
+          'badge',
+          {
+            'badge-shipped': project.status === 'Shipped',
+            'badge-deprecated': project.status === 'Deprecated',
+            'badge-neutral': project.status === 'WIP' || project.status === 'Archived',
+          },
+        ]}
+      >
+        {project.status}
+      </span>
+    </div>
+    <p class="pr-deck">{project.summary}</p>
+    {
+      project.tags.length > 0 && (
+        <ul class="project-tags" aria-label="Technologies">
+          {project.tags.map((tag) => (
+            <li class="project-tag">{tag}</li>
+          ))}
+        </ul>
+      )
+    }
+    {
+      (project.liveUrl || project.repoUrl) && (
+        <div class="project-links">
+          {project.liveUrl && (
+            <a
+              class="btn btn-text btn-sm sl ripple"
+              href={project.liveUrl}
+              target={isExternalUrl(project.liveUrl) ? '_blank' : undefined}
+              rel={isExternalUrl(project.liveUrl) ? 'noopener noreferrer' : undefined}
+            >
+              <span class="ms" aria-hidden="true">
+                open_in_new
+              </span>
+              Live
+            </a>
+          )}
+          {project.repoUrl && (
+            <a
+              class="btn btn-text btn-sm sl ripple"
+              href={project.repoUrl}
+              target={isExternalUrl(project.repoUrl) ? '_blank' : undefined}
+              rel={isExternalUrl(project.repoUrl) ? 'noopener noreferrer' : undefined}
+            >
+              <span class="ms" aria-hidden="true">
+                code
+              </span>
+              Source
+            </a>
+          )}
+        </div>
+      )
+    }
+  </article>
+  {
+    showActions && project.id && (
+      <div class="row-actions">
+        <button
+          class="icon-btn sl ripple"
+          type="button"
+          data-edit-project={JSON.stringify(project)}
+          aria-label={`Edit ${project.title}`}
+          title="Edit project"
+        >
+          <span class="ms" aria-hidden="true">
+            edit
+          </span>
+        </button>
+        <button
+          class="icon-btn btn-danger sl ripple"
+          type="button"
+          data-delete-project={project.id}
+          data-title={project.title}
+          aria-label={`Remove ${project.title}`}
+          title="Remove project"
+        >
+          <span class="ms" aria-hidden="true">
+            delete
+          </span>
+        </button>
+      </div>
+    )
+  }
+</li>

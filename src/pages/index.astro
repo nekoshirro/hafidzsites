@@ -1,0 +1,221 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import WaveIntro from '../components/WaveIntro.astro';
+import Hero from '../components/Hero.astro';
+import SongRow from '../components/SongRow.astro';
+import DeviceCard from '../components/DeviceCard.astro';
+import ProjectRow from '../components/ProjectRow.astro';
+import ContributionGraph from '../components/ContributionGraph.astro';
+import PostRow from '../components/PostRow.astro';
+import { siteConfig } from '../data/site';
+import { getRepository } from '../lib/context';
+import { getContributionGraph } from '../lib/github';
+
+export const prerender = false;
+
+const repo = getRepository(Astro.locals);
+const [profile, publishedPosts] = await Promise.all([
+  repo.getProfile(),
+  repo.listPosts({ includeDrafts: false }),
+]);
+const contributionGraph = await getContributionGraph(profile.githubUsername);
+
+const latestPosts = publishedPosts.slice(0, Math.max(0, profile.homePostsCount));
+const featuredSongs = profile.songs.slice(0, Math.max(0, profile.homeMusicCount));
+const featuredProjects = profile.projects
+  .filter((p) => p.featured)
+  .slice(0, Math.max(0, profile.homeProjectsCount));
+const educationList = profile.education ?? siteConfig.education ?? [];
+const skillGroups = profile.skills ?? siteConfig.skills ?? [];
+---
+
+<BaseLayout profile={profile}>
+  <WaveIntro />
+
+  <div class="col home">
+    <div class="home-layout">
+      <aside class="home-side" aria-label="Profile and education">
+        <Hero profile={profile} />
+
+        {
+          educationList.length > 0 && (
+            <section class="sec" aria-labelledby="education-h">
+              <div class="sec-head reveal">
+                <h2 id="education-h" class="sec-h">
+                  Education
+                </h2>
+              </div>
+              <ul class="list edu-list">
+                {educationList.map((edu) => (
+                  <li class="edu-item reveal">
+                    <div class="edu-row">
+                      <span class="device-ic edu-ic" aria-hidden="true">
+                        <span class="ms">school</span>
+                      </span>
+                      <div class="edu-body">
+                        <div class="edu-head">
+                          <span class="edu-title">{edu.institution}</span>
+                          <span class:list={['badge', { 'badge-neutral': !edu.current }]}>
+                            {edu.period}
+                          </span>
+                        </div>
+                        <span class="edu-sub">{edu.program}</span>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        }
+      </aside>
+
+      <div class="home-main">
+        {
+          featuredSongs.length > 0 && (
+            <section class="sec" aria-labelledby="music-h">
+              <div class="sec-head reveal">
+                <h2 id="music-h" class="sec-h">
+                  Music
+                </h2>
+                <a class="btn btn-text sec-link sl ripple" href="/music">
+                  Full playlist →
+                </a>
+              </div>
+              <div class="reveal">
+                {featuredSongs.map((song) => (
+                  <SongRow song={song} />
+                ))}
+              </div>
+            </section>
+          )
+        }
+
+        {
+          profile.devices.length > 0 && (
+            <section class="sec sec-first" aria-labelledby="devices-h">
+              <div class="sec-head reveal">
+                <h2 id="devices-h" class="sec-h">
+                  Devices
+                </h2>
+              </div>
+              <ul class="list device-list">
+                {profile.devices.map((device) => (
+                  <DeviceCard device={device} />
+                ))}
+              </ul>
+            </section>
+          )
+        }
+
+        {
+          skillGroups.length > 0 && (
+            <section class="sec" aria-labelledby="skills-h">
+              <div class="sec-head reveal">
+                <h2 id="skills-h" class="sec-h">
+                  Skills
+                </h2>
+              </div>
+              <div class="skills-grid">
+                {skillGroups.map((group) => (
+                  <div
+                    class:list={['skill-group', `skill-group-${group.id}`, 'reveal']}
+                    data-skill-group={group.id}
+                  >
+                    <div class="skill-group-head">
+                      <span class="device-ic skill-group-ic" aria-hidden="true">
+                        <span class="ms">{group.icon}</span>
+                      </span>
+                      <div class="skill-group-meta">
+                        <h3 class="skill-group-title">{group.title}</h3>
+                        <p class="skill-group-sub">{group.subtitle}</p>
+                      </div>
+                    </div>
+                    <ul class="list skill-list">
+                      {group.items.map((item, idx) => (
+                        <li
+                          class="skill-item"
+                          style={`--skill-scale: ${(item.percent / 100).toFixed(2)}; --skill-i: ${idx};`}
+                        >
+                          <div class="skill-top">
+                            <span class="skill-name">{item.name}</span>
+                            <span class="skill-pct" data-skill-target={item.percent}>
+                              {item.percent}%
+                            </span>
+                          </div>
+                          <p class="skill-detail">{item.detail}</p>
+                          <div
+                            class="skill-bar"
+                            role="progressbar"
+                            aria-label={item.name}
+                            aria-valuenow={item.percent}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                          >
+                            <span class="skill-bar-fill" />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )
+        }
+
+        {
+          featuredProjects.length > 0 && (
+            <section class="sec" aria-labelledby="projects-h">
+              <div class="sec-head reveal">
+                <h2 id="projects-h" class="sec-h">
+                  Projects
+                </h2>
+                <a class="btn btn-text sec-link sl ripple" href="/projects">
+                  All projects →
+                </a>
+              </div>
+              <ul class="list">
+                {featuredProjects.map((project) => (
+                  <ProjectRow project={project} />
+                ))}
+              </ul>
+            </section>
+          )
+        }
+
+        <section class="sec" aria-labelledby="github-h">
+          <h2 id="github-h" class="sec-h reveal">GitHub</h2>
+          <div class="reveal">
+            <ContributionGraph graph={contributionGraph} />
+          </div>
+        </section>
+
+        <section class="sec" aria-labelledby="latest-h">
+          <div class="sec-head reveal">
+            <h2 id="latest-h" class="sec-h">Latest writing</h2>
+            <a class="btn btn-text sec-link sl ripple" href="/blog">
+              All writing →
+            </a>
+          </div>
+          {
+            latestPosts.length > 0 ? (
+              <ul class="list">
+                {latestPosts.map((post) => (
+                  <PostRow
+                    slug={post.slug}
+                    title={post.title}
+                    description={post.description}
+                    pubDate={post.pubDate}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p class="empty-line reveal">No posts published yet.</p>
+            )
+          }
+        </section>
+      </div>
+    </div>
+  </div>
+</BaseLayout>

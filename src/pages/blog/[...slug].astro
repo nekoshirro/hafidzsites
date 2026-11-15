@@ -1,0 +1,92 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getRepository } from '../../lib/context';
+import { estimateReadingTime, formatIsoDate } from '../../lib/format';
+import { renderMarkdown } from '../../lib/markdown';
+
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
+const repo = getRepository(Astro.locals);
+
+const [profile, post] = await Promise.all([
+  repo.getProfile(),
+  slug ? repo.getPostBySlug(slug, { includeDrafts: isAuthenticated }) : Promise.resolve(null),
+]);
+
+if (!post) {
+  Astro.response.status = 404;
+}
+
+const htmlBody = post ? renderMarkdown(post.body) : '';
+const readMinutes = post ? estimateReadingTime(post.body, post.readingTime ?? undefined) : 1;
+---
+
+{
+  post ? (
+    <BaseLayout
+      title={post.title}
+      description={post.description}
+      profile={profile}
+      activeNav="writing"
+    >
+      <div class="col post-top reveal">
+        <a class="back sl ripple" href="/blog">
+          ← Writing
+        </a>
+        {isAuthenticated && (
+          <div class="post-actions">
+            <a class="btn btn-text sl ripple" href={`/studio/${encodeURIComponent(post.slug)}`}>
+              <span class="ms" aria-hidden="true">
+                edit
+              </span>
+              Edit
+            </a>
+            <button
+              class="btn btn-text btn-danger sl ripple"
+              type="button"
+              data-delete-post={post.slug}
+              data-title={post.title}
+              data-redirect="/blog?m=deleted"
+            >
+              <span class="ms" aria-hidden="true">
+                delete
+              </span>
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
+      <div class="art-wrap">
+        <article class="article">
+          <header class="art-head reveal">
+            <h1 class="art-title">{post.title}</h1>
+            <p class="art-meta">
+              {formatIsoDate(post.pubDate)} · {readMinutes} min read
+              {post.draft && (
+                <>
+                  {' '}
+                  <span class="badge">Draft</span>
+                </>
+              )}
+            </p>
+          </header>
+          <div class="prose reveal" set:html={htmlBody} />
+        </article>
+      </div>
+    </BaseLayout>
+  ) : (
+    <BaseLayout title="Not found" profile={profile}>
+      <div class="col page">
+        <h1 class="page-h reveal">Not found</h1>
+        <p class="muted reveal">Nothing at this address.</p>
+        <div class="reveal">
+          <a class="btn btn-tonal sl ripple" href="/">
+            Go home
+          </a>
+        </div>
+      </div>
+    </BaseLayout>
+  )
+}

@@ -1,0 +1,368 @@
+---
+import '../styles/tokens.css';
+import '../styles/global.css';
+import { siteConfig, type SiteConfig } from '../data/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  profile?: SiteConfig;
+  activeNav?: 'writing' | 'projects' | 'studio' | 'none';
+  hideAppBar?: boolean;
+  hasFab?: boolean;
+  isEditor?: boolean;
+}
+
+const {
+  title,
+  profile = siteConfig,
+  description = profile.description,
+  activeNav = 'none',
+  hideAppBar = false,
+  hasFab = false,
+  isEditor = false,
+} = Astro.props;
+
+const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
+const pageTitle = title ? `${title} | ${profile.wordmark}` : profile.wordmark;
+const isWriting = activeNav === 'writing';
+const isProjects = activeNav === 'projects';
+const isStudio = activeNav === 'studio';
+
+const BASE_ICON_NAMES = [
+  'add',
+  'arrow_back',
+  'broken_image',
+  'check',
+  'check_circle',
+  'close',
+  'cloud_upload',
+  'code',
+  'computer',
+  'dark_mode',
+  'delete',
+  'devices',
+  'edit',
+  'edit_note',
+  'error',
+  'folder',
+  'light_mode',
+  'location_on',
+  'login',
+  'logout',
+  'mail',
+  'music_note',
+  'open_in_new',
+  'pause',
+  'person',
+  'play_arrow',
+  'preview',
+  'save',
+  'school',
+  'science',
+  'smartphone',
+  'tablet_android',
+  'terminal',
+  'translate',
+  'visibility',
+  'visibility_off',
+  'work',
+];
+
+const iconSet = new Set(BASE_ICON_NAMES);
+for (const chip of profile.chips) {
+  const name = chip.icon.trim();
+  if (name) {
+    iconSet.add(name);
+  }
+}
+const materialIconNames = Array.from(iconSet).sort().join(',');
+const materialSymbolsHref = `https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400..500,0..1,0&icon_names=${encodeURIComponent(materialIconNames).replace(/%2C/g, ',')}&display=block`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f9ff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c131d" />
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        try {
+          const savedTheme = localStorage.getItem('theme-pref');
+          if (savedTheme === 'light' || savedTheme === 'dark') {
+            root.dataset.theme = savedTheme;
+          }
+        } catch {
+          // Storage unavailable
+        }
+        const nav = 'navigation' in window ? window.navigation : undefined;
+        const navEntry = performance.getEntriesByType('navigation')[0];
+        const type = navEntry && 'type' in navEntry ? navEntry.type : undefined;
+        let sameSite = false;
+        try {
+          sameSite = new URL(document.referrer).origin === location.origin;
+        } catch {
+          sameSite = false;
+        }
+        const still = nav?.activation
+          ? !!nav.activation.from && nav.activation.navigationType !== 'reload'
+          : type === 'back_forward' || (type === 'navigate' && sameSite);
+        root.classList.add(still ? 'nav-still' : 'js-reveal');
+
+        if (
+          !still &&
+          location.pathname === '/' &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          try {
+            if (!localStorage.getItem('wave-seen')) {
+              localStorage.setItem('wave-seen', '1');
+              root.classList.add('wave-intro');
+            }
+          } catch {
+            // Storage unavailable
+          }
+        }
+
+        const trim = (p) => p.replace(/\/+$/, '') || '/';
+        const parentOf = (p) =>
+          p === '/' ? null : p.startsWith('/studio/') ? '/studio' : trim(p.replace(/[^/]*$/, ''));
+        const isAncestor = (to, from) => {
+          for (let p = parentOf(trim(from)); p; p = parentOf(p)) {
+            if (p === trim(to)) return true;
+          }
+          return false;
+        };
+
+        let restored = false;
+        addEventListener('pageshow', (e) => {
+          restored = e.persisted;
+        });
+        addEventListener('pagereveal', (e) => {
+          const activation = nav?.activation;
+          const traverse = activation
+            ? activation.navigationType === 'traverse'
+            : restored || type === 'back_forward';
+          let from = '';
+          try {
+            from = new URL(
+              activation ? (activation.from?.url ?? '') : traverse ? '' : document.referrer,
+            ).pathname;
+          } catch {
+            from = '';
+          }
+          if (e.viewTransition && from && trim(from) === trim(location.pathname)) {
+            e.viewTransition.ready.catch(() => {});
+            e.viewTransition.skipTransition();
+            root.classList.remove('nav-back');
+            return;
+          }
+          const back = traverse
+            ? activation
+              ? !!activation.from && activation.entry.index < activation.from.index
+              : true
+            : !!from && isAncestor(location.pathname, from);
+          root.classList.toggle('nav-back', !!e.viewTransition && back);
+        });
+      })();
+    </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,1..1000,0..100&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Google+Sans+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href={materialSymbolsHref} />
+    <style is:inline>
+      html.lenis,
+      html.lenis body {
+        height: auto;
+      }
+      .lenis:not(.lenis-autoToggle).lenis-stopped {
+        overflow: clip;
+      }
+      .lenis [data-lenis-prevent],
+      .lenis [data-lenis-prevent-wheel],
+      .lenis [data-lenis-prevent-touch],
+      .lenis [data-lenis-prevent-vertical],
+      .lenis [data-lenis-prevent-horizontal] {
+        overscroll-behavior: contain;
+      }
+      .lenis.lenis-smooth iframe {
+        pointer-events: none;
+      }
+      .lenis.lenis-autoToggle {
+        transition-behavior: allow-discrete;
+        transition-property: overflow;
+        transition-duration: 1ms;
+      }
+    </style>
+  </head>
+  <body>
+    <div class:list={['app', { 'has-fab': hasFab, 'is-editor': isEditor }]}>
+      <a class="skip" href="#main">Skip to content</a>
+
+      {
+        !hideAppBar && (
+          <header class="appbar">
+            <div class="appbar-in">
+              <a class="brand sl ripple" href="/">
+                <span class="av">
+                  {profile.avatar ? (
+                    <img
+                      class="av-img"
+                      src={profile.avatar}
+                      alt=""
+                      width="36"
+                      height="36"
+                      referrerpolicy="no-referrer"
+                      decoding="async"
+                    />
+                  ) : (
+                    <span aria-hidden="true">{profile.initials}</span>
+                  )}
+                </span>
+                <span class="wordmark">{profile.wordmark}</span>
+              </a>
+              <nav class="nav" aria-label="Main">
+                <a
+                  class:list={[
+                    'btn',
+                    'btn-text',
+                    'nav-link',
+                    'sl',
+                    'ripple',
+                    { 'is-active': isProjects },
+                  ]}
+                  href="/projects"
+                  aria-current={isProjects ? 'page' : undefined}
+                >
+                  Projects
+                </a>
+                <a
+                  class:list={[
+                    'btn',
+                    'btn-text',
+                    'nav-link',
+                    'sl',
+                    'ripple',
+                    { 'is-active': isWriting },
+                  ]}
+                  href="/blog"
+                  aria-current={isWriting ? 'page' : undefined}
+                >
+                  Writing
+                </a>
+                <button
+                  id="theme-toggle"
+                  class="icon-btn theme-btn sl ripple"
+                  type="button"
+                  aria-label="Toggle color theme"
+                  title="Switch between light and dark theme"
+                >
+                  <span class="ms theme-ic-light" aria-hidden="true">
+                    light_mode
+                  </span>
+                  <span class="ms theme-ic-dark" aria-hidden="true">
+                    dark_mode
+                  </span>
+                </button>
+                {isAuthenticated && (
+                  <>
+                    <a
+                      class:list={[
+                        'btn',
+                        'btn-text',
+                        'nav-link',
+                        'sl',
+                        'ripple',
+                        { 'is-active': isStudio },
+                      ]}
+                      href="/studio"
+                      aria-current={isStudio ? 'page' : undefined}
+                    >
+                      Studio
+                    </a>
+                    <form class="nav-form" method="post" action="/api/auth/logout">
+                      <button class="btn btn-text nav-link sl ripple" type="submit">
+                        Sign out
+                      </button>
+                    </form>
+                  </>
+                )}
+              </nav>
+            </div>
+          </header>
+        )
+      }
+
+      <main id="main" class="main" tabindex="-1">
+        <slot />
+      </main>
+
+      {
+        !isEditor && (
+          <footer class="foot">
+            <div class="col foot-in">
+              <span>{profile.footerDomain}</span>
+              {profile.footerLinks.map((link) => {
+                const isExternal = link.external ?? /^https?:\/\//i.test(link.href);
+                return (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <a
+                      href={link.href}
+                      target={isExternal ? '_blank' : undefined}
+                      rel={
+                        isExternal
+                          ? link.relMe
+                            ? 'me noopener noreferrer'
+                            : 'noopener noreferrer'
+                          : undefined
+                      }
+                    >
+                      {link.label}
+                    </a>
+                  </>
+                );
+              })}
+              {!isAuthenticated && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <a href="/login">Studio</a>
+                </>
+              )}
+            </div>
+          </footer>
+        )
+      }
+
+      <dialog id="confirm-dialog" class="dialog" aria-labelledby="dlg-title">
+        <span class="ms dlg-icon" data-dlg-icon aria-hidden="true">
+          delete
+        </span>
+        <h2 id="dlg-title" class="dlg-h" data-dlg-title>
+          Confirm
+        </h2>
+        <p class="dlg-b" data-dlg-body></p>
+        <form method="dialog" class="dlg-actions">
+          <button class="btn btn-text sl ripple" value="cancel" data-dlg-cancel>
+            Cancel
+          </button>
+          <button class="btn btn-text btn-danger sl ripple" value="confirm" data-dlg-confirm>
+            Confirm
+          </button>
+        </form>
+      </dialog>
+
+      <div class="snack-layer" role="status" aria-live="polite"></div>
+    </div>
+    <script src="../scripts/ui.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,277 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectRow from '../components/ProjectRow.astro';
+import { getRepository } from '../lib/context';
+
+export const prerender = false;
+
+const repo = getRepository(Astro.locals);
+const [profile, projects] = await Promise.all([repo.getProfile(), repo.listProjects()]);
+const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
+---
+
+<BaseLayout title="Projects" profile={profile} activeNav="projects">
+  <div class="col page">
+    <h1 class="page-h reveal">Projects</h1>
+
+    {
+      isAuthenticated && (
+        <div class="music-tools reveal">
+          <button id="add-project-btn" class="btn btn-tonal sl ripple" type="button">
+            <span class="ms" aria-hidden="true">
+              add
+            </span>
+            Add project
+          </button>
+        </div>
+      )
+    }
+
+    {
+      projects.length > 0 ? (
+        <ul class="list">
+          {projects.map((project) => (
+            <ProjectRow project={project} showActions={isAuthenticated} />
+          ))}
+        </ul>
+      ) : (
+        <div class="empty reveal">
+          <span class="ms empty-ic" aria-hidden="true">
+            folder
+          </span>
+          <p class="empty-t">No projects yet.</p>
+          <p class="empty-line">Add projects in Studio to showcase what you build.</p>
+        </div>
+      )
+    }
+  </div>
+
+  {
+    isAuthenticated && (
+      <dialog id="project-dialog" class="dialog song-dlg" aria-labelledby="proj-dlg-h">
+        <h2 id="proj-dlg-h" class="dlg-h" data-proj-dlg-title>
+          Add project
+        </h2>
+        <form id="project-form" class="song-form">
+          <input type="hidden" name="id" />
+          <div class="tf">
+            <input
+              id="proj-title"
+              class="tf-in"
+              name="title"
+              type="text"
+              placeholder=" "
+              required
+              maxlength="140"
+            />
+            <label class="tf-label" for="proj-title">
+              Project title
+            </label>
+          </div>
+
+          <div class="tf">
+            <textarea
+              id="proj-summary"
+              class="tf-in tf-area-sm"
+              name="summary"
+              placeholder=" "
+              required
+              maxlength="400"
+            ></textarea>
+            <label class="tf-label" for="proj-summary">
+              Summary
+            </label>
+          </div>
+
+          <div class="tf">
+            <input
+              id="proj-tags"
+              class="tf-in"
+              name="tags"
+              type="text"
+              placeholder=" "
+            />
+            <label class="tf-label" for="proj-tags">
+              Tags (comma-separated)
+            </label>
+          </div>
+
+          <div class="tf">
+            <select id="proj-status" class="tf-in" name="status">
+              <option value="Active">Active</option>
+              <option value="Shipped">Shipped</option>
+              <option value="WIP">WIP</option>
+              <option value="Archived">Archived</option>
+              <option value="Deprecated">Deprecated</option>
+            </select>
+            <label class="tf-label" for="proj-status">
+              Status
+            </label>
+          </div>
+
+          <div class="tf">
+            <input
+              id="proj-repo"
+              class="tf-in"
+              name="repoUrl"
+              type="url"
+              placeholder=" "
+            />
+            <label class="tf-label" for="proj-repo">
+              Repository URL (optional)
+            </label>
+          </div>
+
+          <div class="tf">
+            <input
+              id="proj-live"
+              class="tf-in"
+              name="liveUrl"
+              type="text"
+              placeholder=" "
+            />
+            <label class="tf-label" for="proj-live">
+              Live URL or /path (optional)
+            </label>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" name="featured" checked />
+            <span>Feature on Home page</span>
+          </label>
+
+          <p id="proj-form-err" class="tf-support is-error" hidden></p>
+
+          <div class="dlg-actions">
+            <button id="proj-cancel-btn" class="btn btn-text sl ripple" type="button">
+              Cancel
+            </button>
+            <button class="btn btn-filled sl ripple" type="submit">
+              Save
+            </button>
+          </div>
+        </form>
+      </dialog>
+    )
+  }
+</BaseLayout>
+
+<script>
+  import { confirmDialog, showSnackbar } from '../scripts/ui';
+
+  const dlg = document.querySelector<HTMLDialogElement>('#project-dialog');
+  const form = document.querySelector<HTMLFormElement>('#project-form');
+  const errEl = document.querySelector<HTMLElement>('#proj-form-err');
+  const titleEl = document.querySelector<HTMLElement>('[data-proj-dlg-title]');
+
+  function openProjectDialog(project?: {
+    id?: string;
+    title?: string;
+    summary?: string;
+    tags?: string[];
+    status?: string;
+    repoUrl?: string;
+    liveUrl?: string;
+    featured?: boolean;
+  }): void {
+    if (!dlg || !form || !errEl || !titleEl) return;
+    errEl.hidden = true;
+    errEl.textContent = '';
+    titleEl.textContent = project?.id ? 'Edit project' : 'Add project';
+
+    (form.elements.namedItem('id') as HTMLInputElement).value = project?.id ?? '';
+    (form.elements.namedItem('title') as HTMLInputElement).value = project?.title ?? '';
+    (form.elements.namedItem('summary') as HTMLTextAreaElement).value = project?.summary ?? '';
+    (form.elements.namedItem('tags') as HTMLInputElement).value = (project?.tags ?? []).join(', ');
+    const statusSelect = document.querySelector<HTMLSelectElement>('#proj-status');
+    if (statusSelect) statusSelect.value = project?.status ?? 'Active';
+    (form.elements.namedItem('repoUrl') as HTMLInputElement).value = project?.repoUrl ?? '';
+    (form.elements.namedItem('liveUrl') as HTMLInputElement).value = project?.liveUrl ?? '';
+    (form.elements.namedItem('featured') as HTMLInputElement).checked = project?.featured ?? true;
+
+    dlg.showModal();
+  }
+
+  document.querySelector('#add-project-btn')?.addEventListener('click', () => {
+    openProjectDialog();
+  });
+
+  document.querySelector('#proj-cancel-btn')?.addEventListener('click', () => {
+    dlg?.close();
+  });
+
+  document.addEventListener('click', async (event) => {
+    const target = event.target as Element | null;
+    const editBtn = target?.closest<HTMLElement>('[data-edit-project]');
+    if (editBtn) {
+      const raw = editBtn.dataset.editProject;
+      if (raw) {
+        openProjectDialog(JSON.parse(raw));
+      }
+      return;
+    }
+
+    const delBtn = target?.closest<HTMLElement>('[data-delete-project]');
+    if (delBtn) {
+      const id = delBtn.dataset.deleteProject ?? '';
+      const name = delBtn.dataset.title ?? 'project';
+      const ok = await confirmDialog({
+        icon: 'delete',
+        title: 'Remove project?',
+        body: `“${name}” will be removed from your portfolio.`,
+        confirm: 'Remove',
+        cancel: 'Cancel',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/projects/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }).catch(() => null);
+      if (res?.ok) {
+        window.location.href = '/projects?m=project-deleted';
+      } else {
+        showSnackbar('Couldn’t remove project.');
+      }
+    }
+  });
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!errEl) return;
+    errEl.hidden = true;
+
+    const id = (form.elements.namedItem('id') as HTMLInputElement).value.trim();
+    const tagsRaw = (form.elements.namedItem('tags') as HTMLInputElement).value;
+    const tags = tagsRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const payload = {
+      title: (form.elements.namedItem('title') as HTMLInputElement).value.trim(),
+      summary: (form.elements.namedItem('summary') as HTMLTextAreaElement).value.trim(),
+      tags,
+      status: document.querySelector<HTMLSelectElement>('#proj-status')?.value ?? 'Active',
+      repoUrl: (form.elements.namedItem('repoUrl') as HTMLInputElement).value.trim(),
+      liveUrl: (form.elements.namedItem('liveUrl') as HTMLInputElement).value.trim(),
+      featured: (form.elements.namedItem('featured') as HTMLInputElement).checked,
+    };
+
+    const endpoint = id ? `/api/projects/${encodeURIComponent(id)}` : '/api/projects';
+    const method = id ? 'PATCH' : 'POST';
+
+    const res = await fetch(endpoint, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+
+    if (!res?.ok) {
+      const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+      errEl.textContent = body?.error ?? 'Failed to save project.';
+      errEl.hidden = false;
+      return;
+    }
+
+    window.location.href = '/projects?m=project-saved';
+  });
+</script>

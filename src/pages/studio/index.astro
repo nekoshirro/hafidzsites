@@ -1,0 +1,1306 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DeviceCard from '../../components/DeviceCard.astro';
+import ProjectRow from '../../components/ProjectRow.astro';
+import SongRow from '../../components/SongRow.astro';
+import PostRow from '../../components/PostRow.astro';
+import { getMediaBucket, getRepository } from '../../lib/context';
+import { estimateReadingTime } from '../../lib/format';
+
+export const prerender = false;
+
+const repo = getRepository(Astro.locals);
+const hasR2 = Boolean(getMediaBucket(Astro.locals));
+const [profile, posts, songs, devices, projects] = await Promise.all([
+  repo.getProfile(),
+  repo.listPosts({ includeDrafts: true }),
+  repo.listSongs(),
+  repo.listDevices(),
+  repo.listProjects(),
+]);
+
+const requestedTab = Astro.url.searchParams.get('tab') ?? 'profile';
+const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].includes(requestedTab)
+  ? requestedTab
+  : 'profile';
+---
+
+<BaseLayout title="Studio" profile={profile} activeNav="studio">
+  <div class="col page">
+    <h1 class="page-h reveal">Studio</h1>
+
+    <div class="studio-tabs" role="tablist" aria-label="Studio sections">
+      <button
+        class="studio-tab sl ripple"
+        type="button"
+        role="tab"
+        data-tab-btn="profile"
+        aria-selected={activeTab === 'profile' ? 'true' : 'false'}
+      >
+        <span class="ms" aria-hidden="true">
+          person
+        </span>
+        Profile
+      </button>
+      <button
+        class="studio-tab sl ripple"
+        type="button"
+        role="tab"
+        data-tab-btn="devices"
+        aria-selected={activeTab === 'devices' ? 'true' : 'false'}
+      >
+        <span class="ms" aria-hidden="true">
+          devices
+        </span>
+        Devices ({devices.length})
+      </button>
+      <button
+        class="studio-tab sl ripple"
+        type="button"
+        role="tab"
+        data-tab-btn="projects"
+        aria-selected={activeTab === 'projects' ? 'true' : 'false'}
+      >
+        <span class="ms" aria-hidden="true">
+          folder
+        </span>
+        Projects ({projects.length})
+      </button>
+      <button
+        class="studio-tab sl ripple"
+        type="button"
+        role="tab"
+        data-tab-btn="music"
+        aria-selected={activeTab === 'music' ? 'true' : 'false'}
+      >
+        <span class="ms" aria-hidden="true">
+          music_note
+        </span>
+        Music ({songs.length})
+      </button>
+      <button
+        class="studio-tab sl ripple"
+        type="button"
+        role="tab"
+        data-tab-btn="writing"
+        aria-selected={activeTab === 'writing' ? 'true' : 'false'}
+      >
+        <span class="ms" aria-hidden="true">
+          edit_note
+        </span>
+        Writing ({posts.length})
+      </button>
+    </div>
+
+    <!-- PROFILE PANEL -->
+    <section
+      class="studio-panel"
+      role="tabpanel"
+      data-tab-panel="profile"
+      hidden={activeTab !== 'profile'}
+    >
+      <form id="profile-form" class="ed-fields" data-has-r2={hasR2 ? '1' : '0'}>
+        <div class="ed-grid-2">
+          <div class="tf">
+            <input
+              id="prof-wordmark"
+              class="tf-in"
+              name="wordmark"
+              type="text"
+              placeholder=" "
+              required
+              maxlength="80"
+              value={profile.wordmark}
+            />
+            <label class="tf-label" for="prof-wordmark">
+              Name / Wordmark
+            </label>
+          </div>
+          <div class="tf">
+            <input
+              id="prof-initials"
+              class="tf-in"
+              name="initials"
+              type="text"
+              placeholder=" "
+              required
+              maxlength="4"
+              value={profile.initials}
+            />
+            <label class="tf-label" for="prof-initials">
+              Initials fallback
+            </label>
+          </div>
+        </div>
+
+        <div class="cover-field">
+          <span class="av" style="width: 56px; height: 56px;">
+            <img
+              id="prof-avatar-preview"
+              class="av-img"
+              src={profile.avatar ?? ''}
+              alt=""
+              width="56"
+              height="56"
+              hidden={!profile.avatar}
+            />
+            <span id="prof-avatar-initials" aria-hidden="true" hidden={Boolean(profile.avatar)}>
+              {profile.initials}
+            </span>
+          </span>
+          <div style="flex: 1; min-width: 0;">
+            <div class="tf">
+              <input
+                id="prof-avatar"
+                class="tf-in"
+                name="avatar"
+                type="text"
+                placeholder=" "
+                value={profile.avatar ?? ''}
+              />
+              <label class="tf-label" for="prof-avatar">
+                Avatar URL or /images/avatar.svg
+              </label>
+            </div>
+          </div>
+          {
+            hasR2 && (
+              <label class="btn btn-outlined sl ripple" style="cursor: pointer;">
+                <span class="ms" aria-hidden="true">
+                  cloud_upload
+                </span>
+                Upload
+                <input id="prof-avatar-file" type="file" accept="image/*" hidden />
+              </label>
+            )
+          }
+        </div>
+
+        <div class="tf">
+          <input
+            id="prof-greeting"
+            class="tf-in"
+            name="greeting"
+            type="text"
+            placeholder=" "
+            required
+            maxlength="120"
+            value={profile.greeting}
+          />
+          <label class="tf-label" for="prof-greeting">
+            Hero greeting
+          </label>
+        </div>
+
+        <div class="tf">
+          <textarea
+            id="prof-bio"
+            class="tf-in tf-area-sm"
+            name="bio"
+            placeholder=" "
+            required
+            maxlength="500"
+          >{profile.bio}</textarea>
+          <label class="tf-label" for="prof-bio">
+            Bio
+          </label>
+        </div>
+
+        <div class="tf">
+          <input
+            id="prof-desc"
+            class="tf-in"
+            name="description"
+            type="text"
+            placeholder=" "
+            required
+            maxlength="300"
+            value={profile.description}
+          />
+          <label class="tf-label" for="prof-desc">
+            Meta description
+          </label>
+        </div>
+
+        <div class="ed-grid-2">
+          <div class="tf">
+            <input
+              id="prof-domain"
+              class="tf-in"
+              name="footerDomain"
+              type="text"
+              placeholder=" "
+              required
+              maxlength="100"
+              value={profile.footerDomain}
+            />
+            <label class="tf-label" for="prof-domain">
+              Footer domain label
+            </label>
+          </div>
+          <div class="tf">
+            <input
+              id="prof-github"
+              class="tf-in"
+              name="githubUsername"
+              type="text"
+              placeholder=" "
+              maxlength="39"
+              value={profile.githubUsername}
+            />
+            <label class="tf-label" for="prof-github">
+              GitHub username (for graph)
+            </label>
+          </div>
+        </div>
+
+        <div class="ed-grid-2">
+          <div class="tf">
+            <input
+              id="prof-music-count"
+              class="tf-in"
+              name="homeMusicCount"
+              type="number"
+              min="0"
+              max="20"
+              placeholder=" "
+              value={profile.homeMusicCount}
+            />
+            <label class="tf-label" for="prof-music-count">
+              Home music tracks count
+            </label>
+          </div>
+          <div class="tf">
+            <input
+              id="prof-projects-count"
+              class="tf-in"
+              name="homeProjectsCount"
+              type="number"
+              min="0"
+              max="20"
+              placeholder=" "
+              value={profile.homeProjectsCount}
+            />
+            <label class="tf-label" for="prof-projects-count">
+              Home featured projects count
+            </label>
+          </div>
+        </div>
+
+        <div class="tf">
+          <input
+            id="prof-posts-count"
+            class="tf-in"
+            name="homePostsCount"
+            type="number"
+            min="0"
+            max="20"
+            placeholder=" "
+            value={profile.homePostsCount}
+          />
+          <label class="tf-label" for="prof-posts-count">
+            Home latest posts count
+          </label>
+        </div>
+
+        <div class="studio-subhead">
+          <h2>Info chips</h2>
+          <button id="add-chip-btn" class="btn btn-tonal btn-sm sl ripple" type="button">
+            Add chip
+          </button>
+        </div>
+        <div id="chips-list" class="ed-fields" style="padding-bottom: 0;"></div>
+
+        <div class="studio-subhead">
+          <h2>Social links</h2>
+          <button id="add-social-btn" class="btn btn-tonal btn-sm sl ripple" type="button">
+            Add social
+          </button>
+        </div>
+        <div id="socials-list" class="ed-fields" style="padding-bottom: 0;"></div>
+
+        <div class="studio-subhead">
+          <h2>Footer links</h2>
+          <button id="add-footer-btn" class="btn btn-tonal btn-sm sl ripple" type="button">
+            Add link
+          </button>
+        </div>
+        <div id="footer-links-list" class="ed-fields" style="padding-bottom: 0;"></div>
+
+        <p id="profile-err" class="tf-support is-error" hidden></p>
+
+        <div class="dlg-actions">
+          <button id="save-profile-btn" class="btn btn-filled sl ripple" type="submit">
+            <span class="ms" aria-hidden="true">
+              save
+            </span>
+            Save profile
+          </button>
+        </div>
+      </form>
+      <script
+        id="profile-seed-json"
+        type="application/json"
+        set:html={JSON.stringify({
+          chips: profile.chips,
+          socials: profile.socials,
+          footerLinks: profile.footerLinks,
+        }).replace(/<\//g, '<\\/')}
+      />
+    </section>
+
+    <!-- DEVICES PANEL -->
+    <section
+      class="studio-panel"
+      role="tabpanel"
+      data-tab-panel="devices"
+      hidden={activeTab !== 'devices'}
+    >
+      <div class="music-tools">
+        <button id="add-device-btn" class="btn btn-tonal sl ripple" type="button">
+          <span class="ms" aria-hidden="true">
+            add
+          </span>
+          Add device
+        </button>
+      </div>
+      {
+        devices.length > 0 ? (
+          <ul class="list device-list">
+            {devices.map((device) => (
+              <DeviceCard device={device} showActions={true} />
+            ))}
+          </ul>
+        ) : (
+          <p class="device-empty">No devices added yet.</p>
+        )
+      }
+    </section>
+
+    <!-- PROJECTS PANEL -->
+    <section
+      class="studio-panel"
+      role="tabpanel"
+      data-tab-panel="projects"
+      hidden={activeTab !== 'projects'}
+    >
+      <div class="music-tools">
+        <button id="studio-add-project-btn" class="btn btn-tonal sl ripple" type="button">
+          <span class="ms" aria-hidden="true">
+            add
+          </span>
+          Add project
+        </button>
+      </div>
+      {
+        projects.length > 0 ? (
+          <ul class="list">
+            {projects.map((project) => (
+              <ProjectRow project={project} showActions={true} />
+            ))}
+          </ul>
+        ) : (
+          <p class="device-empty">No projects added yet.</p>
+        )
+      }
+    </section>
+
+    <!-- MUSIC PANEL -->
+    <section
+      class="studio-panel"
+      role="tabpanel"
+      data-tab-panel="music"
+      hidden={activeTab !== 'music'}
+    >
+      <div class="music-tools">
+        <button id="studio-add-song-btn" class="btn btn-tonal sl ripple" type="button">
+          <span class="ms" aria-hidden="true">
+            add
+          </span>
+          Add song
+        </button>
+      </div>
+      {
+        songs.length > 0 ? (
+          <ol class="list song-list">
+            {songs.map((song, idx) => (
+              <li class="row-wrap">
+                <SongRow song={song} index={idx + 1} showActions={true} />
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p class="device-empty">No songs in playlist yet.</p>
+        )
+      }
+    </section>
+
+    <!-- WRITING PANEL -->
+    <section
+      class="studio-panel"
+      role="tabpanel"
+      data-tab-panel="writing"
+      hidden={activeTab !== 'writing'}
+    >
+      <div class="music-tools">
+        <a class="btn btn-tonal sl ripple" href="/studio/new">
+          <span class="ms" aria-hidden="true">
+            edit_note
+          </span>
+          New post
+        </a>
+      </div>
+      {
+        posts.length > 0 ? (
+          <ul class="list">
+            {posts.map((post) => (
+              <PostRow
+                slug={post.slug}
+                title={post.title}
+                description={post.description}
+                pubDate={post.pubDate}
+                draft={post.draft}
+                readingTimeMinutes={estimateReadingTime(post.body, post.readingTime ?? undefined)}
+                wrapRow={true}
+                showActions={true}
+                deleteRedirect="/studio?tab=writing&m=deleted"
+              />
+            ))}
+          </ul>
+        ) : (
+          <p class="device-empty">No posts written yet.</p>
+        )
+      }
+    </section>
+  </div>
+
+  <!-- DEVICE DIALOG -->
+  <dialog id="device-dialog" class="dialog song-dlg" aria-labelledby="dev-dlg-h">
+    <h2 id="dev-dlg-h" class="dlg-h" data-dev-dlg-title>
+      Add device
+    </h2>
+    <form id="device-form" class="song-form">
+      <input type="hidden" name="id" />
+      <input type="hidden" name="kind" value="phone" />
+
+      <div class="seg device-kinds" role="group" aria-label="Device kind">
+        <button class="seg-btn sl ripple" type="button" data-kind="phone" aria-pressed="true">
+          <span class="ms seg-check" aria-hidden="true">
+            check
+          </span>
+          <span class="ms seg-ic" aria-hidden="true">
+            smartphone
+          </span>
+          Phone
+        </button>
+        <button class="seg-btn sl ripple" type="button" data-kind="tablet" aria-pressed="false">
+          <span class="ms seg-check" aria-hidden="true">
+            check
+          </span>
+          <span class="ms seg-ic" aria-hidden="true">
+            tablet_android
+          </span>
+          Tablet
+        </button>
+        <button class="seg-btn sl ripple" type="button" data-kind="computer" aria-pressed="false">
+          <span class="ms seg-check" aria-hidden="true">
+            check
+          </span>
+          <span class="ms seg-ic" aria-hidden="true">
+            computer
+          </span>
+          Computer
+        </button>
+      </div>
+
+      <div class="tf">
+        <input
+          id="dev-name"
+          class="tf-in"
+          name="name"
+          type="text"
+          placeholder=" "
+          required
+          maxlength="120"
+        />
+        <label class="tf-label" for="dev-name">
+          Device name
+        </label>
+      </div>
+
+      <div class="tf">
+        <input
+          id="dev-software"
+          class="tf-in"
+          name="software"
+          type="text"
+          placeholder=" "
+          required
+          maxlength="120"
+        />
+        <label class="tf-label" for="dev-software">
+          OS / Software
+        </label>
+      </div>
+
+      <div class="tf">
+        <input id="dev-image" class="tf-in" name="image" type="text" placeholder=" " />
+        <label class="tf-label" for="dev-image">
+          Device image URL (optional)
+        </label>
+      </div>
+
+      <p id="dev-form-err" class="tf-support is-error" hidden></p>
+
+      <div class="dlg-actions">
+        <button id="dev-cancel-btn" class="btn btn-text sl ripple" type="button">
+          Cancel
+        </button>
+        <button class="btn btn-filled sl ripple" type="submit">
+          Save
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- PROJECT DIALOG -->
+  <dialog id="studio-project-dialog" class="dialog song-dlg" aria-labelledby="sproj-dlg-h">
+    <h2 id="sproj-dlg-h" class="dlg-h" data-sproj-dlg-title>
+      Add project
+    </h2>
+    <form id="studio-project-form" class="song-form">
+      <input type="hidden" name="id" />
+      <div class="tf">
+        <input
+          id="sproj-title"
+          class="tf-in"
+          name="title"
+          type="text"
+          placeholder=" "
+          required
+          maxlength="140"
+        />
+        <label class="tf-label" for="sproj-title">
+          Project title
+        </label>
+      </div>
+      <div class="tf">
+        <textarea
+          id="sproj-summary"
+          class="tf-in tf-area-sm"
+          name="summary"
+          placeholder=" "
+          required
+          maxlength="400"
+        ></textarea>
+        <label class="tf-label" for="sproj-summary">
+          Summary
+        </label>
+      </div>
+      <div class="tf">
+        <input id="sproj-tags" class="tf-in" name="tags" type="text" placeholder=" " />
+        <label class="tf-label" for="sproj-tags">
+          Tags (comma-separated)
+        </label>
+      </div>
+      <div class="tf">
+        <select id="sproj-status" class="tf-in" name="status">
+          <option value="Active">Active</option>
+          <option value="Shipped">Shipped</option>
+          <option value="WIP">WIP</option>
+          <option value="Archived">Archived</option>
+          <option value="Deprecated">Deprecated</option>
+        </select>
+        <label class="tf-label" for="sproj-status">
+          Status
+        </label>
+      </div>
+      <div class="tf">
+        <input id="sproj-repo" class="tf-in" name="repoUrl" type="url" placeholder=" " />
+        <label class="tf-label" for="sproj-repo">
+          Repository URL (optional)
+        </label>
+      </div>
+      <div class="tf">
+        <input id="sproj-live" class="tf-in" name="liveUrl" type="text" placeholder=" " />
+        <label class="tf-label" for="sproj-live">
+          Live URL or /path (optional)
+        </label>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" name="featured" checked />
+        <span>Feature on Home page</span>
+      </label>
+      <p id="sproj-form-err" class="tf-support is-error" hidden></p>
+      <div class="dlg-actions">
+        <button id="sproj-cancel-btn" class="btn btn-text sl ripple" type="button">
+          Cancel
+        </button>
+        <button class="btn btn-filled sl ripple" type="submit">
+          Save
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SONG DIALOG -->
+  <dialog id="studio-song-dialog" class="dialog song-dlg" aria-labelledby="ssong-dlg-h">
+    <h2 id="ssong-dlg-h" class="dlg-h" data-ssong-dlg-title>
+      Add song
+    </h2>
+    <form id="studio-song-form" class="song-form">
+      <input type="hidden" name="id" />
+      <div class="tf">
+        <input
+          id="ssong-title"
+          class="tf-in"
+          name="title"
+          type="text"
+          placeholder=" "
+          required
+          maxlength="160"
+        />
+        <label class="tf-label" for="ssong-title">
+          Title
+        </label>
+      </div>
+      <div class="tf">
+        <input
+          id="ssong-artist"
+          class="tf-in"
+          name="artist"
+          type="text"
+          placeholder=" "
+          required
+          maxlength="160"
+        />
+        <label class="tf-label" for="ssong-artist">
+          Artist
+        </label>
+      </div>
+      <div class="tf">
+        <input
+          id="ssong-duration"
+          class="tf-in"
+          name="duration"
+          type="text"
+          placeholder=" "
+          required
+        />
+        <label class="tf-label" for="ssong-duration">
+          Duration (e.g. 2:27 or 147)
+        </label>
+      </div>
+      <div class="tf">
+        <input id="ssong-url" class="tf-in" name="url" type="url" placeholder=" " required />
+        <label class="tf-label" for="ssong-url">
+          Track URL
+        </label>
+      </div>
+      <div class="tf">
+        <input id="ssong-cover" class="tf-in" name="cover" type="text" placeholder=" " />
+        <label class="tf-label" for="ssong-cover">
+          Cover image URL (optional)
+        </label>
+      </div>
+      <p id="ssong-form-err" class="tf-support is-error" hidden></p>
+      <div class="dlg-actions">
+        <button id="ssong-cancel-btn" class="btn btn-text sl ripple" type="button">
+          Cancel
+        </button>
+        <button class="btn btn-filled sl ripple" type="submit">
+          Save
+        </button>
+      </div>
+    </form>
+  </dialog>
+</BaseLayout>
+
+<script>
+  import { confirmDialog, showSnackbar } from '../../scripts/ui';
+  import { formatDuration, parseDurationInput } from '../../lib/format';
+
+  // --- Tabs ---
+  const tabBtns = document.querySelectorAll<HTMLButtonElement>('[data-tab-btn]');
+  const tabPanels = document.querySelectorAll<HTMLElement>('[data-tab-panel]');
+
+  function activateTab(tab: string): void {
+    tabBtns.forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.tabBtn === tab));
+    });
+    tabPanels.forEach((p) => {
+      p.hidden = p.dataset.tabPanel !== tab;
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tab);
+    window.history.replaceState(window.history.state, '', url);
+  }
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tabBtn;
+      if (tab) activateTab(tab);
+    });
+  });
+
+  // --- Profile Repeater Builders ---
+  interface ChipSeed {
+    icon: string;
+    srLabel: string;
+    text: string;
+  }
+  interface SocialSeed {
+    platform: string;
+    label: string;
+    href: string;
+    external?: boolean;
+  }
+  interface FooterSeed {
+    label: string;
+    href: string;
+    external?: boolean;
+    relMe?: boolean;
+  }
+
+  const seedEl = document.querySelector('#profile-seed-json');
+  const seedData = seedEl?.textContent
+    ? (JSON.parse(seedEl.textContent) as {
+        chips: ChipSeed[];
+        socials: SocialSeed[];
+        footerLinks: FooterSeed[];
+      })
+    : { chips: [], socials: [], footerLinks: [] };
+
+  const chipsList = document.querySelector<HTMLElement>('#chips-list');
+  const socialsList = document.querySelector<HTMLElement>('#socials-list');
+  const footerList = document.querySelector<HTMLElement>('#footer-links-list');
+
+  function makeField(label: string, name: string, value: string): HTMLDivElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'tf';
+    const input = document.createElement('input');
+    input.className = 'tf-in';
+    input.type = 'text';
+    input.placeholder = ' ';
+    input.dataset.field = name;
+    input.value = value;
+    input.required = true;
+    const lbl = document.createElement('label');
+    lbl.className = 'tf-label';
+    lbl.textContent = label;
+    wrap.append(input, lbl);
+    return wrap;
+  }
+
+  function appendChipRow(chip: ChipSeed = { icon: 'code', srLabel: 'Focus', text: '' }): void {
+    if (!chipsList) return;
+    const row = document.createElement('div');
+    row.className = 'studio-repeat-row';
+    const grid = document.createElement('div');
+    grid.className = 'ed-grid-2';
+    grid.append(
+      makeField('Material icon (e.g. location_on)', 'icon', chip.icon),
+      makeField('SR Label (e.g. Location)', 'srLabel', chip.srLabel),
+    );
+    const textField = makeField('Display text', 'text', chip.text);
+    const actions = document.createElement('div');
+    actions.className = 'studio-repeat-actions';
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'btn btn-text btn-danger btn-sm sl ripple';
+    rm.textContent = 'Remove';
+    rm.addEventListener('click', () => row.remove());
+    actions.appendChild(rm);
+    row.append(grid, textField, actions);
+    chipsList.appendChild(row);
+  }
+
+  const PLATFORMS = ['github', 'gitlab', 'codeberg', 'instagram', 'telegram', 'discord', 'x', 'linkedin', 'email'];
+
+  function appendSocialRow(
+    social: SocialSeed = { platform: 'github', label: 'GitHub', href: 'https://github.com/' },
+  ): void {
+    if (!socialsList) return;
+    const row = document.createElement('div');
+    row.className = 'studio-repeat-row';
+    const grid = document.createElement('div');
+    grid.className = 'ed-grid-2';
+
+    const platWrap = document.createElement('div');
+    platWrap.className = 'tf';
+    const select = document.createElement('select');
+    select.className = 'tf-in';
+    select.dataset.field = 'platform';
+    for (const p of PLATFORMS) {
+      const opt = document.createElement('option');
+      opt.value = p;
+      opt.textContent = p;
+      opt.selected = p === social.platform;
+      select.appendChild(opt);
+    }
+    const platLbl = document.createElement('label');
+    platLbl.className = 'tf-label';
+    platLbl.textContent = 'Platform';
+    platWrap.append(select, platLbl);
+
+    grid.append(platWrap, makeField('Label', 'label', social.label));
+    const hrefField = makeField('URL or mailto:', 'href', social.href);
+
+    const actions = document.createElement('div');
+    actions.className = 'studio-repeat-actions';
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'btn btn-text btn-danger btn-sm sl ripple';
+    rm.textContent = 'Remove';
+    rm.addEventListener('click', () => row.remove());
+    actions.appendChild(rm);
+
+    row.append(grid, hrefField, actions);
+    socialsList.appendChild(row);
+  }
+
+  function appendFooterRow(
+    link: FooterSeed = { label: 'GitHub', href: 'https://github.com/', external: true },
+  ): void {
+    if (!footerList) return;
+    const row = document.createElement('div');
+    row.className = 'studio-repeat-row';
+    const grid = document.createElement('div');
+    grid.className = 'ed-grid-2';
+    grid.append(
+      makeField('Label', 'label', link.label),
+      makeField('URL or mailto:', 'href', link.href),
+    );
+    const actions = document.createElement('div');
+    actions.className = 'studio-repeat-actions';
+    actions.style.justifyContent = 'space-between';
+    actions.style.alignItems = 'center';
+
+    const relWrap = document.createElement('label');
+    relWrap.className = 'check-row';
+    const relCheck = document.createElement('input');
+    relCheck.type = 'checkbox';
+    relCheck.dataset.field = 'relMe';
+    relCheck.checked = Boolean(link.relMe);
+    const relText = document.createElement('span');
+    relText.textContent = 'rel="me"';
+    relWrap.append(relCheck, relText);
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'btn btn-text btn-danger btn-sm sl ripple';
+    rm.textContent = 'Remove';
+    rm.addEventListener('click', () => row.remove());
+    actions.append(relWrap, rm);
+    row.append(grid, actions);
+    footerList.appendChild(row);
+  }
+
+  seedData.chips.forEach((c) => appendChipRow(c));
+  seedData.socials.forEach((s) => appendSocialRow(s));
+  seedData.footerLinks.forEach((f) => appendFooterRow(f));
+
+  document.querySelector('#add-chip-btn')?.addEventListener('click', () => appendChipRow());
+  document.querySelector('#add-social-btn')?.addEventListener('click', () => appendSocialRow());
+  document.querySelector('#add-footer-btn')?.addEventListener('click', () => appendFooterRow());
+
+  // Avatar live preview & R2 upload
+  const avatarFileInput = document.querySelector<HTMLInputElement>('#prof-avatar-file');
+  const avatarInput = document.querySelector<HTMLInputElement>('#prof-avatar');
+  const initialsInput = document.querySelector<HTMLInputElement>('#prof-initials');
+  const avatarPreviewImg = document.querySelector<HTMLImageElement>('#prof-avatar-preview');
+  const avatarPreviewInit = document.querySelector<HTMLElement>('#prof-avatar-initials');
+
+  function syncAvatarPreview(): void {
+    const src = avatarInput?.value.trim() ?? '';
+    const initials = initialsInput?.value.trim() || 'HM';
+    if (avatarPreviewInit) {
+      avatarPreviewInit.textContent = initials;
+    }
+    if (avatarPreviewImg && avatarPreviewInit) {
+      if (src) {
+        avatarPreviewImg.src = src;
+        avatarPreviewImg.hidden = false;
+        avatarPreviewInit.hidden = true;
+        avatarPreviewImg.parentElement?.classList.add('is-loaded');
+      } else {
+        avatarPreviewImg.removeAttribute('src');
+        avatarPreviewImg.hidden = true;
+        avatarPreviewInit.hidden = false;
+      }
+    }
+  }
+
+  avatarInput?.addEventListener('input', syncAvatarPreview);
+  initialsInput?.addEventListener('input', syncAvatarPreview);
+
+  avatarFileInput?.addEventListener('change', async () => {
+    const file = avatarFileInput.files?.[0];
+    if (!file || !avatarInput) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/media', { method: 'POST', body: fd }).catch(() => null);
+    if (!res?.ok) {
+      const err = (await res?.json().catch(() => null)) as { error?: string } | null;
+      showSnackbar(err?.error ?? 'Upload failed.');
+      return;
+    }
+    const data = (await res.json()) as { url: string };
+    avatarInput.value = data.url;
+    syncAvatarPreview();
+    showSnackbar('Avatar uploaded. Click Save profile to apply.');
+  });
+
+  // Profile Submit
+  const profileForm = document.querySelector<HTMLFormElement>('#profile-form');
+  const profileErr = document.querySelector<HTMLElement>('#profile-err');
+  profileForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!profileErr) return;
+    profileErr.hidden = true;
+
+    const getVal = (name: string): string =>
+      (profileForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement)?.value.trim() ??
+      '';
+
+    const chips = Array.from(chipsList?.querySelectorAll('.studio-repeat-row') ?? []).map((row) => ({
+      icon: (row.querySelector('[data-field="icon"]') as HTMLInputElement)?.value.trim() ?? '',
+      srLabel: (row.querySelector('[data-field="srLabel"]') as HTMLInputElement)?.value.trim() ?? '',
+      text: (row.querySelector('[data-field="text"]') as HTMLInputElement)?.value.trim() ?? '',
+    }));
+
+    const socials = Array.from(socialsList?.querySelectorAll('.studio-repeat-row') ?? []).map(
+      (row) => {
+        const href = (row.querySelector('[data-field="href"]') as HTMLInputElement)?.value.trim() ?? '';
+        return {
+          platform:
+            row.querySelector<HTMLSelectElement>('[data-field="platform"]')?.value ?? 'github',
+          label: (row.querySelector('[data-field="label"]') as HTMLInputElement)?.value.trim() ?? '',
+          href,
+          external: /^https?:\/\//i.test(href),
+        };
+      },
+    );
+
+    const footerLinks = Array.from(footerList?.querySelectorAll('.studio-repeat-row') ?? []).map(
+      (row) => {
+        const href = (row.querySelector('[data-field="href"]') as HTMLInputElement)?.value.trim() ?? '';
+        const relMe = Boolean((row.querySelector('[data-field="relMe"]') as HTMLInputElement)?.checked);
+        return {
+          label: (row.querySelector('[data-field="label"]') as HTMLInputElement)?.value.trim() ?? '',
+          href,
+          external: /^https?:\/\//i.test(href),
+          ...(relMe ? { relMe: true } : {}),
+        };
+      },
+    );
+
+    const payload = {
+      wordmark: getVal('wordmark'),
+      initials: getVal('initials'),
+      avatar: getVal('avatar'),
+      greeting: getVal('greeting'),
+      bio: getVal('bio'),
+      description: getVal('description'),
+      footerDomain: getVal('footerDomain'),
+      githubUsername: getVal('githubUsername'),
+      homeMusicCount: Number(getVal('homeMusicCount') || '1'),
+      homeProjectsCount: Number(getVal('homeProjectsCount') || '3'),
+      homePostsCount: Number(getVal('homePostsCount') || '2'),
+      chips,
+      socials,
+      footerLinks,
+    };
+
+    const res = await fetch('/api/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+
+    if (!res?.ok) {
+      const err = (await res?.json().catch(() => null)) as { error?: string } | null;
+      profileErr.textContent = err?.error ?? 'Failed to save profile.';
+      profileErr.hidden = false;
+      return;
+    }
+
+    window.location.href = '/studio?tab=profile&m=profile-saved';
+  });
+
+  // --- Devices Dialog ---
+  const devDlg = document.querySelector<HTMLDialogElement>('#device-dialog');
+  const devForm = document.querySelector<HTMLFormElement>('#device-form');
+  const devErr = document.querySelector<HTMLElement>('#dev-form-err');
+  const devTitleEl = document.querySelector<HTMLElement>('[data-dev-dlg-title]');
+  const kindBtns = devForm?.querySelectorAll<HTMLButtonElement>('[data-kind]');
+
+  function setDeviceKind(kind: string): void {
+    if (!devForm) return;
+    (devForm.elements.namedItem('kind') as HTMLInputElement).value = kind;
+    kindBtns?.forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+    });
+  }
+
+  kindBtns?.forEach((b) => {
+    b.addEventListener('click', () => {
+      if (b.dataset.kind) setDeviceKind(b.dataset.kind);
+    });
+  });
+
+  function openDeviceDialog(device?: {
+    id?: string;
+    name?: string;
+    software?: string;
+    kind?: string;
+    image?: string;
+  }): void {
+    if (!devDlg || !devForm || !devErr || !devTitleEl) return;
+    devErr.hidden = true;
+    devTitleEl.textContent = device?.id ? 'Edit device' : 'Add device';
+    (devForm.elements.namedItem('id') as HTMLInputElement).value = device?.id ?? '';
+    (devForm.elements.namedItem('name') as HTMLInputElement).value = device?.name ?? '';
+    (devForm.elements.namedItem('software') as HTMLInputElement).value = device?.software ?? '';
+    (devForm.elements.namedItem('image') as HTMLInputElement).value = device?.image ?? '';
+    setDeviceKind(device?.kind ?? 'phone');
+    devDlg.showModal();
+  }
+
+  document.querySelector('#add-device-btn')?.addEventListener('click', () => openDeviceDialog());
+  document.querySelector('#dev-cancel-btn')?.addEventListener('click', () => devDlg?.close());
+
+  devForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!devErr) return;
+    devErr.hidden = true;
+
+    const id = (devForm.elements.namedItem('id') as HTMLInputElement).value.trim();
+    const payload = {
+      kind: (devForm.elements.namedItem('kind') as HTMLInputElement).value,
+      name: (devForm.elements.namedItem('name') as HTMLInputElement).value.trim(),
+      software: (devForm.elements.namedItem('software') as HTMLInputElement).value.trim(),
+      image: (devForm.elements.namedItem('image') as HTMLInputElement).value.trim(),
+    };
+
+    const res = await fetch(id ? `/api/devices/${encodeURIComponent(id)}` : '/api/devices', {
+      method: id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+
+    if (!res?.ok) {
+      const err = (await res?.json().catch(() => null)) as { error?: string } | null;
+      devErr.textContent = err?.error ?? 'Failed to save device.';
+      devErr.hidden = false;
+      return;
+    }
+
+    window.location.href = '/studio?tab=devices&m=device-saved';
+  });
+
+  // --- Studio Project Dialog ---
+  const sprojDlg = document.querySelector<HTMLDialogElement>('#studio-project-dialog');
+  const sprojForm = document.querySelector<HTMLFormElement>('#studio-project-form');
+  const sprojErr = document.querySelector<HTMLElement>('#sproj-form-err');
+  const sprojTitleEl = document.querySelector<HTMLElement>('[data-sproj-dlg-title]');
+
+  function openProjectDialog(project?: {
+    id?: string;
+    title?: string;
+    summary?: string;
+    tags?: string[];
+    status?: string;
+    repoUrl?: string;
+    liveUrl?: string;
+    featured?: boolean;
+  }): void {
+    if (!sprojDlg || !sprojForm || !sprojErr || !sprojTitleEl) return;
+    sprojErr.hidden = true;
+    sprojTitleEl.textContent = project?.id ? 'Edit project' : 'Add project';
+    (sprojForm.elements.namedItem('id') as HTMLInputElement).value = project?.id ?? '';
+    (sprojForm.elements.namedItem('title') as HTMLInputElement).value = project?.title ?? '';
+    (sprojForm.elements.namedItem('summary') as HTMLTextAreaElement).value = project?.summary ?? '';
+    (sprojForm.elements.namedItem('tags') as HTMLInputElement).value = (project?.tags ?? []).join(', ');
+    const statusSelect = document.querySelector<HTMLSelectElement>('#sproj-status');
+    if (statusSelect) statusSelect.value = project?.status ?? 'Active';
+    (sprojForm.elements.namedItem('repoUrl') as HTMLInputElement).value = project?.repoUrl ?? '';
+    (sprojForm.elements.namedItem('liveUrl') as HTMLInputElement).value = project?.liveUrl ?? '';
+    (sprojForm.elements.namedItem('featured') as HTMLInputElement).checked = project?.featured ?? true;
+    sprojDlg.showModal();
+  }
+
+  document.querySelector('#studio-add-project-btn')?.addEventListener('click', () => openProjectDialog());
+  document.querySelector('#sproj-cancel-btn')?.addEventListener('click', () => sprojDlg?.close());
+
+  sprojForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!sprojErr) return;
+    sprojErr.hidden = true;
+    const id = (sprojForm.elements.namedItem('id') as HTMLInputElement).value.trim();
+    const tags = (sprojForm.elements.namedItem('tags') as HTMLInputElement).value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const payload = {
+      title: (sprojForm.elements.namedItem('title') as HTMLInputElement).value.trim(),
+      summary: (sprojForm.elements.namedItem('summary') as HTMLTextAreaElement).value.trim(),
+      tags,
+      status: document.querySelector<HTMLSelectElement>('#sproj-status')?.value ?? 'Active',
+      repoUrl: (sprojForm.elements.namedItem('repoUrl') as HTMLInputElement).value.trim(),
+      liveUrl: (sprojForm.elements.namedItem('liveUrl') as HTMLInputElement).value.trim(),
+      featured: (sprojForm.elements.namedItem('featured') as HTMLInputElement).checked,
+    };
+    const res = await fetch(id ? `/api/projects/${encodeURIComponent(id)}` : '/api/projects', {
+      method: id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const err = (await res?.json().catch(() => null)) as { error?: string } | null;
+      sprojErr.textContent = err?.error ?? 'Failed to save project.';
+      sprojErr.hidden = false;
+      return;
+    }
+    window.location.href = '/studio?tab=projects&m=project-saved';
+  });
+
+  // --- Studio Song Dialog ---
+  const ssongDlg = document.querySelector<HTMLDialogElement>('#studio-song-dialog');
+  const ssongForm = document.querySelector<HTMLFormElement>('#studio-song-form');
+  const ssongErr = document.querySelector<HTMLElement>('#ssong-form-err');
+  const ssongTitleEl = document.querySelector<HTMLElement>('[data-ssong-dlg-title]');
+
+  function openSongDialog(song?: {
+    id?: string;
+    title?: string;
+    artist?: string;
+    durationSeconds?: number;
+    url?: string;
+    cover?: string;
+  }): void {
+    if (!ssongDlg || !ssongForm || !ssongErr || !ssongTitleEl) return;
+    ssongErr.hidden = true;
+    ssongTitleEl.textContent = song?.id ? 'Edit song' : 'Add song';
+    (ssongForm.elements.namedItem('id') as HTMLInputElement).value = song?.id ?? '';
+    (ssongForm.elements.namedItem('title') as HTMLInputElement).value = song?.title ?? '';
+    (ssongForm.elements.namedItem('artist') as HTMLInputElement).value = song?.artist ?? '';
+    (ssongForm.elements.namedItem('duration') as HTMLInputElement).value =
+      typeof song?.durationSeconds === 'number' ? formatDuration(song.durationSeconds) : '';
+    (ssongForm.elements.namedItem('url') as HTMLInputElement).value = song?.url ?? '';
+    (ssongForm.elements.namedItem('cover') as HTMLInputElement).value = song?.cover ?? '';
+    ssongDlg.showModal();
+  }
+
+  document.querySelector('#studio-add-song-btn')?.addEventListener('click', () => openSongDialog());
+  document.querySelector('#ssong-cancel-btn')?.addEventListener('click', () => ssongDlg?.close());
+
+  ssongForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!ssongErr) return;
+    ssongErr.hidden = true;
+    const durationRaw = (ssongForm.elements.namedItem('duration') as HTMLInputElement).value;
+    const durationSeconds = parseDurationInput(durationRaw);
+    if (durationSeconds === null) {
+      ssongErr.textContent = 'Enter duration as m:ss (e.g. 2:27) or seconds.';
+      ssongErr.hidden = false;
+      return;
+    }
+    const id = (ssongForm.elements.namedItem('id') as HTMLInputElement).value.trim();
+    const payload = {
+      title: (ssongForm.elements.namedItem('title') as HTMLInputElement).value.trim(),
+      artist: (ssongForm.elements.namedItem('artist') as HTMLInputElement).value.trim(),
+      durationSeconds,
+      url: (ssongForm.elements.namedItem('url') as HTMLInputElement).value.trim(),
+      cover: (ssongForm.elements.namedItem('cover') as HTMLInputElement).value.trim(),
+    };
+    const res = await fetch(id ? `/api/songs/${encodeURIComponent(id)}` : '/api/songs', {
+      method: id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const err = (await res?.json().catch(() => null)) as { error?: string } | null;
+      ssongErr.textContent = err?.error ?? 'Failed to save song.';
+      ssongErr.hidden = false;
+      return;
+    }
+    window.location.href = '/studio?tab=music&m=song-saved';
+  });
+
+  // --- Shared Edit/Delete Action Handlers in Studio ---
+  document.addEventListener('click', async (event) => {
+    const target = event.target as Element | null;
+
+    const editDev = target?.closest<HTMLElement>('[data-edit-device]');
+    if (editDev?.dataset.editDevice) {
+      openDeviceDialog(JSON.parse(editDev.dataset.editDevice));
+      return;
+    }
+
+    const delDev = target?.closest<HTMLElement>('[data-delete-device]');
+    if (delDev) {
+      const ok = await confirmDialog({
+        icon: 'delete',
+        title: 'Remove device?',
+        body: `“${delDev.dataset.title ?? 'device'}” will be removed.`,
+        confirm: 'Remove',
+        cancel: 'Cancel',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/devices/${encodeURIComponent(delDev.dataset.deleteDevice ?? '')}`, {
+        method: 'DELETE',
+      }).catch(() => null);
+      if (res?.ok) window.location.href = '/studio?tab=devices&m=device-deleted';
+      else showSnackbar('Couldn’t remove device.');
+      return;
+    }
+
+    const editProj = target?.closest<HTMLElement>('[data-edit-project]');
+    if (editProj?.dataset.editProject) {
+      openProjectDialog(JSON.parse(editProj.dataset.editProject));
+      return;
+    }
+
+    const delProj = target?.closest<HTMLElement>('[data-delete-project]');
+    if (delProj) {
+      const ok = await confirmDialog({
+        icon: 'delete',
+        title: 'Remove project?',
+        body: `“${delProj.dataset.title ?? 'project'}” will be removed.`,
+        confirm: 'Remove',
+        cancel: 'Cancel',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/projects/${encodeURIComponent(delProj.dataset.deleteProject ?? '')}`, {
+        method: 'DELETE',
+      }).catch(() => null);
+      if (res?.ok) window.location.href = '/studio?tab=projects&m=project-deleted';
+      else showSnackbar('Couldn’t remove project.');
+      return;
+    }
+
+    const editSong = target?.closest<HTMLElement>('[data-edit-song]');
+    if (editSong?.dataset.editSong) {
+      openSongDialog(JSON.parse(editSong.dataset.editSong));
+      return;
+    }
+
+    const delSong = target?.closest<HTMLElement>('[data-delete-song]');
+    if (delSong) {
+      const ok = await confirmDialog({
+        icon: 'delete',
+        title: 'Remove song?',
+        body: `“${delSong.dataset.title ?? 'song'}” will be removed.`,
+        confirm: 'Remove',
+        cancel: 'Cancel',
+      });
+      if (!ok) return;
+      const res = await fetch(`/api/songs/${encodeURIComponent(delSong.dataset.deleteSong ?? '')}`, {
+        method: 'DELETE',
+      }).catch(() => null);
+      if (res?.ok) window.location.href = '/studio?tab=music&m=song-deleted';
+      else showSnackbar('Couldn’t remove song.');
+    }
+  });
+</script>

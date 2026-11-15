@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostEditor from '../../components/PostEditor.astro';
+import { getRepository } from '../../lib/context';
+
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const repo = getRepository(Astro.locals);
+const [profile, post] = await Promise.all([
+  repo.getProfile(),
+  slug ? repo.getPostBySlug(slug, { includeDrafts: true }) : Promise.resolve(null),
+]);
+
+if (!post) {
+  Astro.response.status = 404;
+}
+---
+
+{
+  post ? (
+    <BaseLayout
+      title={`Edit: ${post.title}`}
+      profile={profile}
+      hideAppBar={true}
+      isEditor={true}
+    >
+      <PostEditor mode="edit" post={post} />
+    </BaseLayout>
+  ) : (
+    <BaseLayout title="Not found" profile={profile}>
+      <div class="col page">
+        <h1 class="page-h reveal">Post not found</h1>
+        <p class="muted reveal">No post exists with that slug.</p>
+        <div class="reveal">
+          <a class="btn btn-tonal sl ripple" href="/studio">
+            Back to Studio
+          </a>
+        </div>
+      </div>
+    </BaseLayout>
+  )
+}

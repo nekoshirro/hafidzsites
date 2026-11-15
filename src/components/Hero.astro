@@ -1,0 +1,74 @@
+---
+import { siteConfig, type SiteConfig } from '../data/site';
+import SocialIcons from './SocialIcons.astro';
+
+interface Props {
+  profile?: SiteConfig;
+}
+
+const { profile = siteConfig } = Astro.props;
+---
+
+<section class="intro" aria-labelledby="greet">
+  {
+    profile.avatar && (
+      <div class="hero-av-wrap reveal">
+        <span class="av hero-av">
+          <img
+            class="av-img"
+            src={profile.avatar}
+            alt={profile.wordmark}
+            width="96"
+            height="96"
+            referrerpolicy="no-referrer"
+            decoding="async"
+          />
+        </span>
+      </div>
+    )
+  }
+  <h1 id="greet" class="greet reveal">{profile.greeting}</h1>
+  <p class="bio reveal">{profile.bio}</p>
+
+  {
+    profile.chips.length > 0 && (
+      <ul class="chips reveal reveal-row" aria-label="About">
+        {profile.chips.map((chip, index) => (
+          <li class="chip" style={`--i: ${index}`}>
+            <span class="ms chip-ic" aria-hidden="true">
+              {chip.icon}
+            </span>
+            <span class="sr-only">{chip.srLabel}: </span>
+            {chip.text}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  {
+    profile.socials.length > 0 && (
+      <ul class="socials reveal reveal-row" aria-label="Links">
+        {profile.socials.map((social, index) => {
+          const isExternal = social.external ?? /^https?:\/\//i.test(social.href);
+          return (
+            <li class="soc-item" style={`--i: ${index}`}>
+              <a
+                class="soc icon-btn sl ripple"
+                href={social.href}
+                target={isExternal ? '_blank' : undefined}
+                rel={isExternal ? 'me noopener noreferrer' : undefined}
+                aria-label={social.label}
+              >
+                <SocialIcons platform={social.platform} />
+              </a>
+              <span class="tip" aria-hidden="true">
+                {social.label}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
+</section>

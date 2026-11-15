@@ -1,0 +1,72 @@
+---
+import type { DeviceItem, DeviceKind } from '../data/site';
+
+interface Props {
+  device: DeviceItem;
+  showActions?: boolean;
+}
+
+const { device, showActions = false } = Astro.props;
+
+const KIND_ICON: Record<DeviceKind, string> = {
+  phone: 'smartphone',
+  tablet: 'tablet_android',
+  computer: 'computer',
+};
+---
+
+<li class="row-wrap reveal">
+  <span class="device-row">
+    <span class:list={['device-ic', { 'has-img': Boolean(device.image) }]}>
+      {
+        device.image ? (
+          <img
+            src={device.image}
+            alt=""
+            width="48"
+            height="48"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <span class="ms" aria-hidden="true">
+            {KIND_ICON[device.kind]}
+          </span>
+        )
+      }
+    </span>
+    <span class="song-text">
+      <span class="song-title">{device.name}</span>
+      <span class="song-artist">{device.software}</span>
+    </span>
+  </span>
+  {
+    showActions && device.id && (
+      <div class="row-actions">
+        <button
+          class="icon-btn sl ripple"
+          type="button"
+          data-edit-device={JSON.stringify(device)}
+          aria-label={`Edit ${device.name}`}
+          title="Edit device"
+        >
+          <span class="ms" aria-hidden="true">
+            edit
+          </span>
+        </button>
+        <button
+          class="icon-btn btn-danger sl ripple"
+          type="button"
+          data-delete-device={device.id}
+          data-title={device.name}
+          aria-label={`Remove ${device.name}`}
+          title="Remove device"
+        >
+          <span class="ms" aria-hidden="true">
+            delete
+          </span>
+        </button>
+      </div>
+    )
+  }
+</li>

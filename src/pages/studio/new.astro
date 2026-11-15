@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostEditor from '../../components/PostEditor.astro';
+import { getRepository } from '../../lib/context';
+
+export const prerender = false;
+
+const repo = getRepository(Astro.locals);
+const profile = await repo.getProfile();
+---
+
+<BaseLayout title="New post" profile={profile} hideAppBar={true} isEditor={true}>
+  <PostEditor mode="create" />
+</BaseLayout>

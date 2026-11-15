@@ -1,0 +1,341 @@
+---
+import type { BlogPostRecord } from '../lib/repository';
+
+interface Props {
+  post?: BlogPostRecord | null;
+  mode: 'create' | 'edit';
+}
+
+const { post = null, mode } = Astro.props;
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<header class="ed-bar">
+  <div class="ed-bar-in">
+    <a class="icon-btn sl ripple" href="/studio?tab=writing" aria-label="Back to Studio" title="Back to Studio">
+      <span class="ms" aria-hidden="true">
+        arrow_back
+      </span>
+    </a>
+    <div class="ed-titles">
+      <h1 class="ed-h" id="ed-heading">
+        {mode === 'create' ? 'New post' : post?.title || 'Edit post'}
+      </h1>
+      <span class="ed-status" id="ed-status">
+        <span class="ms" aria-hidden="true">
+          {post ? (post.draft ? 'edit_note' : 'check_circle') : 'edit_note'}
+        </span>
+        <span data-status-text>
+          {post ? (post.draft ? 'Draft' : 'Published') : 'New draft'}
+        </span>
+      </span>
+    </div>
+    {
+      post && (
+        <a class="btn btn-text sl ripple" href={`/blog/${encodeURIComponent(post.slug)}`}>
+          View
+        </a>
+      )
+    }
+  </div>
+</header>
+
+<div class="col ed-col">
+  <div class="seg" role="group" aria-label="Editor mode">
+    <button
+      id="mode-edit-btn"
+      class="seg-btn sl ripple"
+      type="button"
+      aria-pressed="true"
+    >
+      <span class="ms seg-check" aria-hidden="true">
+        check
+      </span>
+      <span class="ms seg-ic" aria-hidden="true">
+        edit
+      </span>
+      Edit
+    </button>
+    <button
+      id="mode-preview-btn"
+      class="seg-btn sl ripple"
+      type="button"
+      aria-pressed="false"
+    >
+      <span class="ms seg-check" aria-hidden="true">
+        check
+      </span>
+      <span class="ms seg-ic" aria-hidden="true">
+        preview
+      </span>
+      Preview
+    </button>
+  </div>
+
+  <form
+    id="post-editor-form"
+    class="ed-fields"
+    data-mode={mode}
+    data-original-slug={post?.slug ?? ''}
+  >
+    <div class="tf">
+      <input
+        id="ed-title"
+        class="tf-in tf-in-lg"
+        name="title"
+        type="text"
+        placeholder=" "
+        required
+        maxlength="200"
+        value={post?.title ?? ''}
+      />
+      <label class="tf-label" for="ed-title">
+        Title
+      </label>
+    </div>
+
+    <div class="ed-grid-2">
+      <div class="tf">
+        <input
+          id="ed-slug"
+          class="tf-in"
+          name="slug"
+          type="text"
+          placeholder=" "
+          maxlength="80"
+          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+          value={post?.slug ?? ''}
+        />
+        <label class="tf-label" for="ed-slug">
+          Slug (auto-generated if blank)
+        </label>
+      </div>
+
+      <div class="tf">
+        <input
+          id="ed-pubdate"
+          class="tf-in"
+          name="pubDate"
+          type="date"
+          placeholder=" "
+          required
+          value={post?.pubDate ?? today}
+        />
+        <label class="tf-label" for="ed-pubdate">
+          Publish date
+        </label>
+      </div>
+    </div>
+
+    <div class="tf">
+      <input
+        id="ed-desc"
+        class="tf-in"
+        name="description"
+        type="text"
+        placeholder=" "
+        maxlength="400"
+        value={post?.description ?? ''}
+      />
+      <label class="tf-label" for="ed-desc">
+        Short description / deck
+      </label>
+    </div>
+
+    <div class="ed-tools">
+      <span class="ed-hint">Markdown supported (headings, lists, code fences, blockquotes, links)</span>
+    </div>
+
+    <div class="tf">
+      <textarea
+        id="ed-body"
+        class="tf-in tf-area"
+        name="body"
+        placeholder=" "
+      >{post?.body ?? ''}</textarea>
+      <label class="tf-label" for="ed-body">
+        Content (Markdown)
+      </label>
+    </div>
+
+    <p id="ed-error" class="tf-support is-error" hidden></p>
+  </form>
+</div>
+
+<div id="ed-preview-pane" class="ed-preview" hidden>
+  <h2 class="art-title" id="preview-title"></h2>
+  <div class="prose" id="preview-prose"></div>
+</div>
+
+<div class="ed-actions">
+  <div class="ed-actions-in">
+    <div class="ed-act-left">
+      {
+        post && (
+          <button
+            id="ed-delete-btn"
+            class="btn btn-text btn-danger sl ripple"
+            type="button"
+            data-delete-post={post.slug}
+            data-title={post.title}
+            data-redirect="/studio?tab=writing&m=deleted"
+          >
+            <span class="ms" aria-hidden="true">
+              delete
+            </span>
+            Delete
+          </button>
+        )
+      }
+    </div>
+    <div class="ed-act-right">
+      <button id="save-draft-btn" class="btn btn-outlined sl ripple" type="button">
+        Save draft
+      </button>
+      <button id="publish-btn" class="btn btn-filled sl ripple" type="button">
+        <span class="ms" aria-hidden="true">
+          save
+        </span>
+        {post && !post.draft ? 'Update' : 'Publish'}
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { showSnackbar } from '../scripts/ui';
+
+  const form = document.querySelector<HTMLFormElement>('#post-editor-form');
+  const titleInput = document.querySelector<HTMLInputElement>('#ed-title');
+  const slugInput = document.querySelector<HTMLInputElement>('#ed-slug');
+  const pubDateInput = document.querySelector<HTMLInputElement>('#ed-pubdate');
+  const descInput = document.querySelector<HTMLInputElement>('#ed-desc');
+  const bodyInput = document.querySelector<HTMLTextAreaElement>('#ed-body');
+  const errorEl = document.querySelector<HTMLElement>('#ed-error');
+  const headingEl = document.querySelector<HTMLElement>('#ed-heading');
+  const statusEl = document.querySelector<HTMLElement>('#ed-status');
+
+  const editBtn = document.querySelector<HTMLButtonElement>('#mode-edit-btn');
+  const previewBtn = document.querySelector<HTMLButtonElement>('#mode-preview-btn');
+  const previewPane = document.querySelector<HTMLElement>('#ed-preview-pane');
+  const previewTitle = document.querySelector<HTMLElement>('#preview-title');
+  const previewProse = document.querySelector<HTMLElement>('#preview-prose');
+
+  const draftBtn = document.querySelector<HTMLButtonElement>('#save-draft-btn');
+  const publishBtn = document.querySelector<HTMLButtonElement>('#publish-btn');
+
+  titleInput?.addEventListener('input', () => {
+    if (headingEl) {
+      headingEl.textContent = titleInput.value.trim() || 'Untitled post';
+    }
+  });
+
+  async function setMode(mode: 'edit' | 'preview'): Promise<void> {
+    if (!editBtn || !previewBtn || !form || !previewPane || !previewTitle || !previewProse) return;
+    const isPreview = mode === 'preview';
+    editBtn.setAttribute('aria-pressed', String(!isPreview));
+    previewBtn.setAttribute('aria-pressed', String(isPreview));
+    form.hidden = isPreview;
+    previewPane.hidden = !isPreview;
+
+    if (isPreview) {
+      previewTitle.textContent = titleInput?.value.trim() || 'Untitled post';
+      previewProse.innerHTML = '<p class="empty-line">Rendering preview…</p>';
+      const res = await fetch('/api/posts/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markdown: bodyInput?.value ?? '' }),
+      }).catch(() => null);
+      if (res?.ok) {
+        const data = (await res.json()) as { html: string };
+        previewProse.innerHTML = data.html || '<p class="empty-line">Nothing to preview yet.</p>';
+      } else {
+        previewProse.innerHTML = '<p class="empty-line">Could not render preview.</p>';
+      }
+    }
+  }
+
+  editBtn?.addEventListener('click', () => {
+    void setMode('edit');
+  });
+  previewBtn?.addEventListener('click', () => {
+    void setMode('preview');
+  });
+
+  async function submitPost(draft: boolean): Promise<void> {
+    if (!form || !errorEl || !titleInput || !pubDateInput) return;
+    errorEl.hidden = true;
+
+    const title = titleInput.value.trim();
+    if (!title) {
+      errorEl.textContent = 'Title is required.';
+      errorEl.hidden = false;
+      titleInput.focus();
+      return;
+    }
+
+    const mode = form.dataset.mode;
+    const originalSlug = form.dataset.originalSlug ?? '';
+    const slugValue = slugInput?.value.trim() ?? '';
+
+    const payload: Record<string, unknown> = {
+      title,
+      description: descInput?.value.trim() ?? '',
+      body: bodyInput?.value ?? '',
+      pubDate: pubDateInput.value,
+      draft,
+    };
+    if (slugValue) {
+      payload.slug = slugValue;
+    }
+
+    const endpoint =
+      mode === 'edit' && originalSlug
+        ? `/api/posts/${encodeURIComponent(originalSlug)}`
+        : '/api/posts';
+    const method = mode === 'edit' && originalSlug ? 'PATCH' : 'POST';
+
+    if (draftBtn) draftBtn.disabled = true;
+    if (publishBtn) publishBtn.disabled = true;
+
+    const res = await fetch(endpoint, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => null);
+
+    if (draftBtn) draftBtn.disabled = false;
+    if (publishBtn) publishBtn.disabled = false;
+
+    if (!res?.ok) {
+      const errBody = (await res?.json().catch(() => null)) as { error?: string } | null;
+      errorEl.textContent = errBody?.error ?? 'Failed to save post.';
+      errorEl.hidden = false;
+      showSnackbar('Could not save post.');
+      return;
+    }
+
+    const data = (await res.json()) as { post: { slug: string; draft: boolean } };
+    if (statusEl) {
+      statusEl.classList.add('is-saved');
+    }
+    const flash =
+      mode === 'create'
+        ? data.post.draft
+          ? 'draft-saved'
+          : 'published'
+        : 'updated';
+    if (data.post.draft) {
+      window.location.href = `/studio/${encodeURIComponent(data.post.slug)}?m=${flash}`;
+    } else {
+      window.location.href = `/blog/${encodeURIComponent(data.post.slug)}?m=${flash}`;
+    }
+  }
+
+  draftBtn?.addEventListener('click', () => {
+    void submitPost(true);
+  });
+  publishBtn?.addEventListener('click', () => {
+    void submitPost(false);
+  });
+</script>

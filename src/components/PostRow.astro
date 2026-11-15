@@ -1,0 +1,75 @@
+---
+import { formatDate, formatIsoDate } from '../lib/format';
+
+interface Props {
+  slug: string;
+  title: string;
+  description: string;
+  pubDate: Date | string;
+  draft?: boolean;
+  readingTimeMinutes?: number;
+  wrapRow?: boolean;
+  showActions?: boolean;
+  deleteRedirect?: string;
+}
+
+const {
+  slug,
+  title,
+  description,
+  pubDate,
+  draft = false,
+  readingTimeMinutes,
+  wrapRow = false,
+  showActions = false,
+  deleteRedirect,
+} = Astro.props;
+
+const formattedDate =
+  pubDate instanceof Date ? formatDate(pubDate) : formatIsoDate(pubDate);
+
+const metaText =
+  typeof readingTimeMinutes === 'number'
+    ? `${formattedDate} · ${readingTimeMinutes} min read`
+    : formattedDate;
+---
+
+<li class:list={[wrapRow || showActions ? 'row-wrap reveal' : 'reveal']}>
+  <a class:list={['post-row', 'sl', 'ripple', { 'is-draft': draft }]} href={`/blog/${slug}`}>
+    <span class="pr-meta">
+      <span>{metaText}</span>
+      {draft && <span class="badge">Draft</span>}
+    </span>
+    <span class="pr-title">{title}</span>
+    <span class="pr-deck">{description}</span>
+  </a>
+  {
+    showActions && (
+      <div class="row-actions">
+        <a
+          class="icon-btn sl ripple"
+          href={`/studio/${encodeURIComponent(slug)}`}
+          aria-label={`Edit ${title}`}
+          title="Edit post"
+        >
+          <span class="ms" aria-hidden="true">
+            edit
+          </span>
+        </a>
+        <button
+          class="icon-btn btn-danger sl ripple"
+          type="button"
+          data-delete-post={slug}
+          data-title={title}
+          data-redirect={deleteRedirect}
+          aria-label={`Delete ${title}`}
+          title="Delete post"
+        >
+          <span class="ms" aria-hidden="true">
+            delete
+          </span>
+        </button>
+      </div>
+    )
+  }
+</li>

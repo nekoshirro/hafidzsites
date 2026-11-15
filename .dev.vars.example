@@ -1,0 +1,7 @@
+# Copy this file to .dev.vars for local Wrangler / Astro dev testing.
+# Never commit .dev.vars or real secrets to version control.
+# In production, set these using `wrangler secret put ADMIN_PASSWORD` and `wrangler secret put SESSION_SECRET`.
+
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=replace-with-a-strong-password
+SESSION_SECRET=replace-with-a-random-32-plus-char-secret-key
