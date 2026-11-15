@@ -23,6 +23,7 @@ import { POST as mediaPost } from '../src/pages/api/media';
 import { GET as mediaGet } from '../src/pages/media/[...key]';
 
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const VERCEL_OUTPUT_DIR = path.resolve(process.cwd(), '.vercel', 'output');
 
 function makeContext(options: {
   url?: string;
@@ -62,12 +63,41 @@ function makeContext(options: {
   } as unknown as APIContext;
 }
 
-describe('built Cloudflare Worker output and dual-target adapter config', () => {
-  it('emits SSR worker bundle and Cloudflare routing manifest', () => {
+describe('built Cloudflare Worker / Vercel SSR output and dual-target adapter config', () => {
+  it('emits valid SSR bundle and routing manifest for active build target(s)', () => {
     const workerEntry = path.join(DIST_DIR, '_worker.js', 'index.js');
     const routesManifest = path.join(DIST_DIR, '_routes.json');
-    expect(fs.existsSync(workerEntry), `Missing worker entrypoint: ${workerEntry}`).toBe(true);
-    expect(fs.existsSync(routesManifest), `Missing routes manifest: ${routesManifest}`).toBe(true);
+    const vercelConfig = path.join(VERCEL_OUTPUT_DIR, 'config.json');
+    const vercelEntry = path.join(
+      VERCEL_OUTPUT_DIR,
+      'functions',
+      '_render.func',
+      'dist',
+      'server',
+      'entry.mjs',
+    );
+
+    const hasCloudflareBuild = fs.existsSync(workerEntry);
+    const hasVercelBuild = fs.existsSync(vercelConfig);
+    expect(
+      hasCloudflareBuild || hasVercelBuild,
+      'Expected either Cloudflare dist/_worker.js or Vercel .vercel/output build artifacts to exist',
+    ).toBe(true);
+
+    if (hasCloudflareBuild) {
+      expect(fs.existsSync(workerEntry), `Missing worker entrypoint: ${workerEntry}`).toBe(true);
+      expect(fs.existsSync(routesManifest), `Missing routes manifest: ${routesManifest}`).toBe(true);
+    }
+
+    if (hasVercelBuild) {
+      expect(fs.existsSync(vercelEntry), `Missing Vercel SSR entrypoint: ${vercelEntry}`).toBe(true);
+      const parsedConfig = JSON.parse(fs.readFileSync(vercelConfig, 'utf-8')) as {
+        version?: number;
+        routes?: Array<{ src?: string; dest?: string }>;
+      };
+      expect(parsedConfig.version).toBe(3);
+      expect(parsedConfig.routes?.some((r) => r.dest === '_render')).toBe(true);
+    }
   });
 
   it('configures @astrojs/vercel on Vercel and memory session driver in astro.config.mjs', () => {
