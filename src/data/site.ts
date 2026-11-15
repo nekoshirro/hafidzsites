@@ -147,12 +147,12 @@ export interface SeedBlogPost {
 export const siteConfig: SiteConfig = {
   wordmark: 'Hafidz Muzakky',
   description:
-    'I am Hafidz Muzakky — a Chemistry graduate and systems tinkerer working on industrial quality assurance, AOSP device trees (marble, joyeuse), Android GKI Linux kernels, and Alchemist LLVM Clang toolchains.',
+    'I am Hafidz Muzakky — a Master’s student in Chemical Engineering at NTUST and Chemistry graduate (B.Sc., Andalas University) working on analytical instrumentation, AOSP device trees (marble, joyeuse), Android GKI Linux kernels, and Alchemist LLVM Clang toolchains.',
   footerDomain: 'hafidz.is-a.dev',
   avatar: '/images/avatar.jpg',
   initials: 'HM',
   greeting: 'Hi there.',
-  bio: 'I am a Chemistry graduate (B.Sc., Andalas University) experienced in analytical instrumentation and industrial quality assurance, currently continuing my studies at NTUST. Outside the lab, I maintain AOSP device trees for Redmi Note 12 Turbo (marble) and Redmi Note 9 Pro (joyeuse), work on Android GKI Linux kernels, and build custom Alchemist LLVM Clang toolchains.',
+  bio: 'I am a Master’s student in Chemical Engineering at National Taiwan University of Science and Technology (NTUST) and a Chemistry graduate (B.Sc., Andalas University) with hands-on experience in analytical instrumentation and industrial quality assurance. Outside the lab, I maintain AOSP device trees for Redmi Note 12 Turbo (marble) and Redmi Note 9 Pro (joyeuse), work on Android GKI Linux kernels, and build custom Alchemist LLVM Clang toolchains.',
   chips: [
     {
       icon: 'location_on',
@@ -162,7 +162,7 @@ export const siteConfig: SiteConfig = {
     {
       icon: 'location_on',
       srLabel: 'Location',
-      text: 'New Taipei City, Taiwan',
+      text: 'Taipei, Taiwan',
     },
     {
       icon: 'translate',
@@ -175,7 +175,7 @@ export const siteConfig: SiteConfig = {
       institution: 'National Taiwan University of Science and Technology (NTUST)',
       program: 'Master · Chemical Engineering · Taiwan',
       period: '2026 – Present',
-      location: 'New Taipei City, Taiwan',
+      location: 'Taipei, Taiwan',
       current: true,
     },
     {
