@@ -795,6 +795,9 @@ img {
   letter-spacing: 0.25px;
   color: var(--md-sys-color-on-surface-variant);
   overflow-wrap: break-word;
+  text-align: justify;
+  -webkit-hyphens: auto;
+  hyphens: auto;
   text-wrap: pretty;
   font-size: 14px;
   line-height: 22px;
@@ -1473,6 +1476,20 @@ img {
 
 .prose > * {
   margin: 0 0 20px;
+}
+
+.prose p,
+.prose li,
+.prose blockquote {
+  text-align: justify;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  text-wrap: pretty;
+}
+
+.prose code {
+  -webkit-hyphens: none;
+  hyphens: none;
 }
 
 .prose > h2 {
