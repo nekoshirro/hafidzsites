@@ -314,6 +314,16 @@ export const siteConfig: SiteConfig = {
       position: 1,
     },
     {
+      id: 'song-ao-to-natsu',
+      title: 'Ao To Natsu',
+      artist: 'Mrs. GREEN APPLE',
+      durationSeconds: 271,
+      url: 'https://music.youtube.com/watch?v=-QxMzUEJH4Q',
+      cover: '/images/songs/ao-to-natsu.jpg',
+      previewUrl: '/audio/songs/ao-to-natsu.m4a',
+      position: 2,
+    },
+    {
       id: 'song-tattoo',
       title: 'TATTOO',
       artist: 'OFFICIAL HIGE DANDISM',
@@ -321,7 +331,7 @@ export const siteConfig: SiteConfig = {
       url: 'https://music.youtube.com/watch?v=SvtSWhyw7vs',
       cover: '/images/songs/tattoo.jpg',
       previewUrl: '/audio/songs/tattoo.m4a',
-      position: 2,
+      position: 3,
     },
     {
       id: 'song-umikaze',
@@ -331,7 +341,7 @@ export const siteConfig: SiteConfig = {
       url: 'https://music.youtube.com/watch?v=TPtDSoNWfAI',
       cover: '/images/songs/umikaze.jpg',
       previewUrl: '/audio/songs/umikaze.m4a',
-      position: 3,
+      position: 4,
     },
     {
       id: 'song-romeo',
@@ -341,7 +351,7 @@ export const siteConfig: SiteConfig = {
       url: 'https://music.youtube.com/watch?v=w7xL_KKwmGE',
       cover: '/images/songs/romeo.jpg',
       previewUrl: '/audio/songs/romeo.m4a',
-      position: 4,
+      position: 5,
     },
     {
       id: 'song-seventeens-song',
@@ -351,7 +361,7 @@ export const siteConfig: SiteConfig = {
       url: 'https://music.youtube.com/watch?v=9C178An_B_I',
       cover: '/images/songs/seventeens-song.jpg',
       previewUrl: '/audio/songs/seventeens-song.m4a',
-      position: 5,
+      position: 6,
     },
     {
       id: 'song-grand-escape',
@@ -361,7 +371,7 @@ export const siteConfig: SiteConfig = {
       url: 'https://music.youtube.com/watch?v=saDmN2f3HI0',
       cover: '/images/songs/grand-escape.jpg',
       previewUrl: '/audio/songs/grand-escape.m4a',
-      position: 6,
+      position: 7,
     },
   ],
   devices: [
