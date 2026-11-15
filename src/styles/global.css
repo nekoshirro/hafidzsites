@@ -595,6 +595,9 @@ img {
 .bio {
   max-width: 36rem;
   margin: 12px 0 0;
+  text-align: justify;
+  -webkit-hyphens: auto;
+  hyphens: auto;
   text-wrap: pretty;
 }
 
