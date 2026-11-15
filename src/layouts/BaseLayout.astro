@@ -84,9 +84,12 @@ const materialSymbolsHref = `https://fonts.googleapis.com/css2?family=Material+S
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f9ff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c131d" />
     <script is:inline>

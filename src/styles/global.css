@@ -47,8 +47,20 @@ button {
   font-family: inherit;
 }
 
+a,
+button,
+input,
+select,
+textarea,
+summary,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 img {
   max-width: 100%;
+  height: auto;
 }
 
 [hidden] {
@@ -109,8 +121,8 @@ img {
 .col {
   width: 100%;
   max-width: calc(var(--col) + var(--gutter) * 2);
-  padding-left: var(--gutter);
-  padding-right: var(--gutter);
+  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   margin: 0 auto;
 }
 
@@ -305,8 +317,24 @@ img {
 }
 
 @media (pointer: coarse) {
-  .btn {
+  .btn,
+  .back {
+    min-height: 44px;
     height: 48px;
+  }
+
+  .theme-btn,
+  .song-ext {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .studio-tab,
+  .seg,
+  .seg-btn {
+    min-height: 44px;
   }
 }
 
@@ -314,6 +342,7 @@ img {
 .appbar {
   z-index: 20;
   background: var(--md-sys-color-surface);
+  padding-top: env(safe-area-inset-top, 0px);
   transition: background-color var(--md-sys-motion-duration-short4) linear;
   position: sticky;
   top: 0;
@@ -326,8 +355,9 @@ img {
 
 .appbar-in {
   max-width: calc(var(--col) + var(--gutter) * 2);
-  height: 64px;
-  padding: 0 calc(var(--gutter) - 12px) 0 var(--gutter);
+  min-height: 64px;
+  padding: 0 max(calc(var(--gutter) - 12px), env(safe-area-inset-right, 0px)) 0
+    max(var(--gutter), env(safe-area-inset-left, 0px));
   align-items: center;
   gap: 4px;
   margin: 0 auto;
@@ -350,6 +380,9 @@ img {
 
 .wordmark {
   letter-spacing: 0.15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
@@ -918,6 +951,12 @@ img {
   }
 }
 
+@media (hover: none), (pointer: coarse) {
+  .song-cover-badge {
+    opacity: 1;
+  }
+}
+
 .song-text {
   flex-direction: column;
   flex: auto;
@@ -1240,6 +1279,8 @@ img {
 /* GitHub Contribution Graph */
 .cc-scroll {
   scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   direction: rtl;
   margin: 0 -4px;
   padding: 4px;
@@ -1388,7 +1429,8 @@ img {
 .art-wrap {
   width: 100%;
   max-width: calc(var(--col) + var(--gutter) * 2);
-  padding: 24px var(--gutter) 80px;
+  padding: 24px max(var(--gutter), env(safe-area-inset-right, 0px)) 80px
+    max(var(--gutter), env(safe-area-inset-left, 0px));
   margin: 0 auto;
 }
 
@@ -1589,7 +1631,7 @@ img {
 .foot {
   color: var(--md-sys-color-on-surface-variant);
   letter-spacing: 0.25px;
-  padding: 8px 0 16px;
+  padding: 8px 0 max(16px, calc(8px + env(safe-area-inset-bottom, 0px)));
   font-size: 14px;
   line-height: 20px;
 }
@@ -2136,7 +2178,7 @@ select.tf-in optgroup {
 
 .tf-area {
   resize: vertical;
-  height: clamp(320px, 56vh, 880px);
+  height: clamp(320px, 56dvh, 880px);
   min-height: 240px;
   line-height: 26px;
   overflow: auto;
@@ -2302,7 +2344,7 @@ select.tf-in optgroup {
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-large);
   background: var(--md-sys-color-surface);
-  height: clamp(360px, 64vh, 960px);
+  height: clamp(360px, 64dvh, 960px);
   margin: 0 auto 24px;
   padding: 24px;
   overflow: auto;
@@ -2441,8 +2483,8 @@ select.tf-in optgroup {
   text-decoration: none;
   display: inline-flex;
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: max(24px, calc(16px + env(safe-area-inset-bottom, 0px)));
+  right: max(24px, calc(16px + env(safe-area-inset-right, 0px)));
   box-shadow:
     0 1px 3px color-mix(in srgb, var(--md-sys-color-scrim) 30%, transparent),
     0 4px 8px 3px color-mix(in srgb, var(--md-sys-color-scrim) 15%, transparent);
@@ -2578,10 +2620,10 @@ select.tf-in optgroup {
   z-index: 50;
   pointer-events: none;
   justify-content: center;
-  padding: 0 16px;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
   display: flex;
   position: fixed;
-  bottom: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
   left: 0;
   right: 0;
 }
@@ -2664,19 +2706,23 @@ select.tf-in optgroup {
     line-height: 36px;
   }
 
+  .device-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .fab {
-    bottom: 16px;
-    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    right: max(16px, env(safe-area-inset-right, 0px));
   }
 
   .ed-preview {
-    height: calc(100vh - 220px);
+    height: calc(100dvh - 220px);
     min-height: 320px;
     padding: 16px;
   }
 
   .tf-area {
-    height: calc(100vh - 360px);
+    height: calc(100dvh - 360px);
     min-height: 280px;
   }
 
@@ -2690,6 +2736,21 @@ select.tf-in optgroup {
 
   .song-list .row-actions {
     margin: -8px 0 4px auto;
+  }
+}
+
+@media (width <= 420px) {
+  .brand .av {
+    width: 32px;
+    height: 32px;
+  }
+
+  .wordmark {
+    font-size: 15px;
+  }
+
+  .nav-link {
+    padding: 0 6px;
   }
 }
 

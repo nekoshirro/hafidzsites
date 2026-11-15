@@ -118,7 +118,10 @@ export async function deletePostWithConfirm(slug: string, title: string): Promis
 }
 
 function initSmoothScroll(): void {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    window.matchMedia('(pointer: coarse) and (hover: none)').matches
+  ) {
     return;
   }
   new Lenis({
@@ -401,6 +404,16 @@ function initThemeToggle(): void {
       btn.setAttribute('aria-label', `Switch to ${next} theme`);
       btn.setAttribute('title', `Switch to ${next} theme`);
     }
+    const manual = root.dataset.theme;
+    const themeMetas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    themeMetas.forEach((meta) => {
+      if (manual === 'light' || manual === 'dark') {
+        meta.setAttribute('content', manual === 'light' ? '#f6f9ff' : '#0c131d');
+      } else {
+        const media = meta.getAttribute('media') ?? '';
+        meta.setAttribute('content', media.includes('light') ? '#f6f9ff' : '#0c131d');
+      }
+    });
   };
 
   syncMetaAndLabel();
