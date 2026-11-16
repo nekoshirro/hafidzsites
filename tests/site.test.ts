@@ -35,4 +35,24 @@ describe('siteConfig', () => {
       }
     }
   });
+
+  it('configures spoken languages without Japanese while preserving Japanese playlist tracks', () => {
+    const langChip = siteConfig.chips.find((c) => c.srLabel === 'Languages');
+    expect(langChip).toBeDefined();
+    expect(langChip?.text).toBe('English, Indonesian');
+    expect(langChip?.text).not.toContain('Japanese');
+
+    const songTitles = siteConfig.songs.map((s) => s.title);
+    expect(songTitles).toContain('Ao To Natsu');
+    expect(songTitles).toContain('Lilac');
+    expect(songTitles).toContain('TATTOO');
+    expect(songTitles).toContain('海風');
+    expect(songTitles).toContain('Kiseki -Miraie-');
+  });
+
+  it('renders footer copyright attribution with "Designed with Google Material 3 Expressive"', () => {
+    const baseLayout = fs.readFileSync(path.resolve(process.cwd(), 'src/layouts/BaseLayout.astro'), 'utf8');
+    expect(baseLayout).toContain('Designed with Google Material 3 Expressive');
+    expect(baseLayout).not.toContain('Designed by Google Material 3 Expressive');
+  });
 });

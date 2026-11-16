@@ -167,7 +167,7 @@ export const siteConfig: SiteConfig = {
     {
       icon: 'translate',
       srLabel: 'Languages',
-      text: 'English, Indonesian, Japanese',
+      text: 'English, Indonesian',
     },
   ],
   education: [
