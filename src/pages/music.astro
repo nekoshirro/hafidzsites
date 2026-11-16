@@ -6,13 +6,16 @@ import { getRepository } from '../lib/context';
 export const prerender = false;
 
 const repo = getRepository(Astro.locals);
-const [profile, songs] = await Promise.all([repo.getProfile(), repo.listSongs()]);
+const [profile, songs] = await Promise.all([
+  repo.getProfile({ includeLists: false }),
+  repo.listSongs(),
+]);
 const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
 ---
 
 <BaseLayout title="Music" profile={profile}>
   <div class="col page">
-    <h1 class="page-h reveal">Music</h1>
+    <h1 class="page-h">Music</h1>
 
     {
       isAuthenticated && (
@@ -189,7 +192,11 @@ const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
     if (editBtn) {
       const raw = editBtn.dataset.editSong;
       if (raw) {
-        openSongDialog(JSON.parse(raw));
+        try {
+          openSongDialog(JSON.parse(raw));
+        } catch {
+          showSnackbar('Couldn’t open song editor.');
+        }
       }
       return;
     }

@@ -1,4 +1,5 @@
 ---
+import OptimizedPicture from './OptimizedPicture.astro';
 import type { SongItem } from '../data/site';
 import { formatDuration } from '../lib/format';
 
@@ -49,11 +50,11 @@ const previewUrl = resolvePreviewUrl(song);
         {typeof index === 'number' && <span class="song-n">{index}</span>}
         <span class="song-cover">
           {song.cover ? (
-            <img
+            <OptimizedPicture
               src={song.cover}
               alt=""
-              width="48"
-              height="48"
+              width={48}
+              height={48}
               loading="lazy"
               decoding="async"
             />
@@ -117,11 +118,11 @@ const previewUrl = resolvePreviewUrl(song);
       {typeof index === 'number' && <span class="song-n">{index}</span>}
       <span class="song-cover">
         {song.cover ? (
-          <img
+          <OptimizedPicture
             src={song.cover}
             alt=""
-            width="48"
-            height="48"
+            width={48}
+            height={48}
             loading="lazy"
             decoding="async"
           />

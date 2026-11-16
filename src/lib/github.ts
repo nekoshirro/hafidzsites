@@ -226,26 +226,40 @@ interface JogruberResponse {
   }>;
 }
 
-/**
- * Fetches GitHub contributions for `username` with a strict timeout and clean fallback.
- */
-export async function getContributionGraph(
-  username: string,
-): Promise<ContributionGraphData> {
-  const trimmed = username.trim();
-  if (!trimmed) {
-    return buildContributionGrid(generateSampleContributions(), {
-      username: '',
-      isFallback: true,
-    });
-  }
+export interface ContributionFetchOptions {
+  cacheTtlMs?: number;
+  staleTtlMs?: number;
+}
 
+interface ContributionCacheEntry {
+  data: ContributionGraphData;
+  fetchedAt: number;
+  expiresAt?: number;
+}
+
+const GITHUB_USERNAME_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
+const MAX_CACHE_ENTRIES = 64;
+const FALLBACK_CACHE_TTL_MS = 60_000;
+const contributionCache = new Map<string, ContributionCacheEntry>();
+const inFlightFetches = new Map<string, Promise<ContributionGraphData>>();
+
+function setCacheEntry(key: string, data: ContributionGraphData, expiresAt?: number): void {
+  if (contributionCache.size >= MAX_CACHE_ENTRIES && !contributionCache.has(key)) {
+    const firstKey = contributionCache.keys().next().value;
+    if (firstKey !== undefined) {
+      contributionCache.delete(firstKey);
+    }
+  }
+  contributionCache.set(key, { data, fetchedAt: Date.now(), expiresAt });
+}
+
+async function fetchLiveContributionGraph(username: string): Promise<ContributionGraphData> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
+  const timer = setTimeout(() => controller.abort(), 2000);
 
   try {
     const res = await fetch(
-      `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(trimmed)}?y=last`,
+      `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(username)}?y=last`,
       {
         signal: controller.signal,
         headers: { Accept: 'application/json' },
@@ -271,16 +285,98 @@ export async function getContributionGraph(
       typeof payload.total?.lastYear === 'number' ? payload.total.lastYear : undefined;
 
     return buildContributionGrid(days, {
-      username: trimmed,
+      username,
       total,
       isFallback: false,
     });
   } catch {
     return buildContributionGrid(generateSampleContributions(), {
-      username: trimmed,
+      username,
       isFallback: true,
     });
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Fetches GitHub contributions for `username` with strict timeout, optional SWR cache, and clean fallback.
+ */
+export async function getContributionGraph(
+  username: string,
+  options: ContributionFetchOptions = {},
+): Promise<ContributionGraphData> {
+  const trimmed = username.trim();
+  if (!trimmed || !GITHUB_USERNAME_RE.test(trimmed)) {
+    return buildContributionGrid(generateSampleContributions(), {
+      username: '',
+      isFallback: true,
+    });
+  }
+
+  const cacheTtlMs = options.cacheTtlMs ?? 0;
+  const staleTtlMs = options.staleTtlMs ?? cacheTtlMs * 4;
+  const cacheKey = trimmed.toLowerCase();
+  const cached = cacheTtlMs > 0 ? contributionCache.get(cacheKey) : undefined;
+
+  if (cacheTtlMs > 0 && cached) {
+    const now = Date.now();
+    if (cached.data.isFallback) {
+      if (cached.expiresAt && now < cached.expiresAt) {
+        return cached.data;
+      }
+    } else {
+      const age = now - cached.fetchedAt;
+      if (age < cacheTtlMs) {
+        return cached.data;
+      }
+      if (age < staleTtlMs) {
+        if (!inFlightFetches.has(cacheKey)) {
+          const refresh = fetchLiveContributionGraph(trimmed)
+            .then((fresh) => {
+              if (!fresh.isFallback) {
+                setCacheEntry(cacheKey, fresh);
+              }
+              return fresh;
+            })
+            .finally(() => {
+              inFlightFetches.delete(cacheKey);
+            });
+          inFlightFetches.set(cacheKey, refresh);
+        }
+        return cached.data;
+      }
+    }
+  }
+
+  const existingFlight = cacheTtlMs > 0 ? inFlightFetches.get(cacheKey) : undefined;
+  if (existingFlight) {
+    return existingFlight;
+  }
+
+  const pending = fetchLiveContributionGraph(trimmed)
+    .then((result) => {
+      if (cacheTtlMs > 0) {
+        if (!result.isFallback) {
+          setCacheEntry(cacheKey, result);
+          return result;
+        }
+        if (cached && !cached.data.isFallback) {
+          return cached.data;
+        }
+        setCacheEntry(cacheKey, result, Date.now() + Math.min(cacheTtlMs, FALLBACK_CACHE_TTL_MS));
+      }
+      return result;
+    })
+    .finally(() => {
+      if (cacheTtlMs > 0) {
+        inFlightFetches.delete(cacheKey);
+      }
+    });
+
+  if (cacheTtlMs > 0) {
+    inFlightFetches.set(cacheKey, pending);
+  }
+
+  return pending;
 }

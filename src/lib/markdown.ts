@@ -1,39 +1,42 @@
 import { Marked, Renderer } from 'marked';
 import { isSafeLinkUrl, isSafeHttpOrRelativeUrl } from './validation';
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  colon: ':',
+  tab: '\t',
+  newline: '\n',
+  nbsp: '\u00a0',
+};
+
 function decodeHtmlEntities(text: string): string {
   return text.replace(
-    /&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g,
+    /&(#x[0-9a-fA-F]{1,7};?|#\d{1,7};?|[a-zA-Z]+;)/gi,
     (full, entity: string) => {
-      switch (entity) {
-        case 'amp':
-          return '&';
-        case 'lt':
-          return '<';
-        case 'gt':
-          return '>';
-        case 'quot':
-          return '"';
-        case 'apos':
-          return "'";
-        default: {
-          if (entity.startsWith('#x')) {
-            const cp = Number.parseInt(entity.slice(2), 16);
-            if (cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
-              return String.fromCodePoint(cp);
-            }
-            return full;
-          }
-          if (entity.startsWith('#')) {
-            const cp = Number.parseInt(entity.slice(1), 10);
-            if (cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
-              return String.fromCodePoint(cp);
-            }
-            return full;
-          }
-          return full;
-        }
+      const normalized = entity.endsWith(';') ? entity.slice(0, -1) : entity;
+      const lower = normalized.toLowerCase();
+      if (lower in NAMED_ENTITIES && entity.endsWith(';')) {
+        return NAMED_ENTITIES[lower];
       }
+      if (lower.startsWith('#x')) {
+        const cp = Number.parseInt(lower.slice(2), 16);
+        if (cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
+          return String.fromCodePoint(cp);
+        }
+        return full;
+      }
+      if (lower.startsWith('#')) {
+        const cp = Number.parseInt(lower.slice(1), 10);
+        if (cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
+          return String.fromCodePoint(cp);
+        }
+        return full;
+      }
+      return full;
     },
   );
 }
@@ -83,11 +86,18 @@ const ALLOWED_TAGS = new Set([
 const VOID_TAGS = new Set(['br', 'hr', 'img']);
 
 const SAFE_CLASS_RE = /^[a-zA-Z0-9 _-]+$/;
+const SAFE_REL_TOKENS = new Set(['noopener', 'noreferrer', 'nofollow', 'me', 'external']);
+const DANGEROUS_BLOCK_RE =
+  /<(script|style|iframe|object|embed|svg|math|noscript|template|textarea|title|xmp|noembed|noframes|plaintext)(?:[\s/>][^>]*)?>[\s\S]*?<\/\1(?:\s[^>]*)?>/gi;
+const DANGEROUS_VOID_RE =
+  /<\/?(script|style|iframe|object|embed|svg|math|noscript|template|textarea|title|xmp|noembed|noframes|plaintext)(?:[\s/>][^>]*)?>/gi;
 
 function sanitizeAttributes(tag: string, rawAttrs: string): string {
   const attrs: string[] = [];
   const attrRe = /([a-zA-Z0-9:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
   let match: RegExpExecArray | null;
+  let hasBlankTarget = false;
+  const relTokens = new Set<string>();
 
   while ((match = attrRe.exec(rawAttrs)) !== null) {
     const name = match[1].toLowerCase();
@@ -107,9 +117,14 @@ function sanitizeAttributes(tag: string, rawAttrs: string): string {
       if (name === 'href' && isSafeLinkUrl(value)) {
         attrs.push(`href="${escapeHtml(value)}"`);
       } else if (name === 'target' && value === '_blank') {
+        hasBlankTarget = true;
         attrs.push('target="_blank"');
       } else if (name === 'rel') {
-        attrs.push(`rel="${escapeHtml(value)}"`);
+        for (const token of value.toLowerCase().split(/\s+/)) {
+          if (SAFE_REL_TOKENS.has(token)) {
+            relTokens.add(token);
+          }
+        }
       } else if (name === 'title') {
         attrs.push(`title="${escapeHtml(value)}"`);
       }
@@ -128,39 +143,131 @@ function sanitizeAttributes(tag: string, rawAttrs: string): string {
     }
   }
 
-  if (tag === 'a' && attrs.some((a) => a.startsWith('target="_blank"')) && !attrs.some((a) => a.startsWith('rel='))) {
-    attrs.push('rel="noopener noreferrer"');
+  if (tag === 'a') {
+    if (hasBlankTarget) {
+      relTokens.add('noopener');
+      relTokens.add('noreferrer');
+    }
+    if (relTokens.size > 0) {
+      attrs.push(`rel="${Array.from(relTokens).join(' ')}"`);
+    }
   }
 
   return attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
+}
+
+function stripCommentsAndDangerousBlocks(html: string): string {
+  let cleaned = html;
+  for (let i = 0; i < 10; i++) {
+    const next = cleaned
+      .replace(/<!--[\s\S]*?(?:--!?>|$)/g, '')
+      .replace(DANGEROUS_BLOCK_RE, '');
+    if (next === cleaned) break;
+    cleaned = next;
+  }
+  return cleaned.replace(DANGEROUS_VOID_RE, '');
+}
+
+function findTagEnd(html: string, startAfterTag: number): number {
+  let quote: string | null = null;
+  for (let i = startAfterTag; i < html.length; i++) {
+    const ch = html[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      return i;
+    } else if (ch === '<') {
+      return -1;
+    }
+  }
+  return -1;
+}
+
+function sanitizeTagsPass(
+  html: string,
+  escapeUnclosed: boolean,
+): { output: string; strippedDisallowed: boolean } {
+  let output = '';
+  let strippedDisallowed = false;
+  let i = 0;
+
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) {
+      output += html.slice(i);
+      break;
+    }
+    output += html.slice(i, lt);
+
+    const rest = html.slice(lt);
+    const tagMatch = /^<\/?([a-zA-Z][a-zA-Z0-9-]*)(?=[\s/>]|$)/.exec(rest);
+    if (!tagMatch) {
+      if (escapeUnclosed && /^<\/?[a-zA-Z]/.test(rest)) {
+        output += '&lt;';
+      } else {
+        output += '<';
+      }
+      i = lt + 1;
+      continue;
+    }
+
+    const isClosing = rest.startsWith('</');
+    const rawTag = tagMatch[1];
+    const afterName = lt + tagMatch[0].length;
+    const gt = findTagEnd(html, afterName);
+
+    if (gt === -1) {
+      output += escapeUnclosed ? '&lt;' : '<';
+      i = lt + 1;
+      continue;
+    }
+
+    const tag = rawTag.toLowerCase();
+    if (!ALLOWED_TAGS.has(tag)) {
+      strippedDisallowed = true;
+      i = gt + 1;
+      continue;
+    }
+
+    if (isClosing) {
+      output += VOID_TAGS.has(tag) ? '' : `</${tag}>`;
+      i = gt + 1;
+      continue;
+    }
+
+    let rawAttrs = html.slice(afterName, gt);
+    if (rawAttrs.endsWith('/')) {
+      rawAttrs = rawAttrs.slice(0, -1);
+    }
+    const safeAttrs = sanitizeAttributes(tag, rawAttrs);
+    output += `<${tag}${safeAttrs}>`;
+    i = gt + 1;
+  }
+
+  return { output, strippedDisallowed };
 }
 
 /**
  * Strips disallowed HTML tags, event handlers, and unsafe URL schemes from rendered HTML.
  */
 export function sanitizeHtml(html: string): string {
-  // Remove dangerous block tags together with their contents first.
-  const withoutDangerousBlocks = html
-    .replace(/<(script|style|iframe|object|embed|svg|math)[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|style|iframe|object|embed|svg|math)[^>]*\/?>/gi, '');
-
-  return withoutDangerousBlocks.replace(
-    /<!--[\s\S]*?-->|<\/?([a-zA-Z0-9-]+)([^>]*)>/g,
-    (full, rawTag?: string, rawAttrs?: string) => {
-      if (!rawTag) {
-        return '';
-      }
-      const tag = rawTag.toLowerCase();
-      if (!ALLOWED_TAGS.has(tag)) {
-        return '';
-      }
-      if (full.startsWith('</')) {
-        return VOID_TAGS.has(tag) ? '' : `</${tag}>`;
-      }
-      const safeAttrs = sanitizeAttributes(tag, rawAttrs ?? '');
-      return `<${tag}${safeAttrs}>`;
-    },
-  );
+  // Strip NUL bytes first so parser quirks cannot split tag/scheme detection.
+  let cleaned = html.replace(/\0/g, '');
+  for (let pass = 0; pass < 10; pass++) {
+    const noDangerous = stripCommentsAndDangerousBlocks(cleaned);
+    const { output, strippedDisallowed } = sanitizeTagsPass(noDangerous, false);
+    if (output === cleaned || !strippedDisallowed) {
+      cleaned = output;
+      break;
+    }
+    cleaned = output;
+  }
+  const finalDangerous = stripCommentsAndDangerousBlocks(cleaned);
+  return sanitizeTagsPass(finalDangerous, true).output;
 }
 
 function createMarkdownParser(): Marked {

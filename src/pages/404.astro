@@ -6,12 +6,12 @@ export const prerender = false;
 
 Astro.response.status = 404;
 const repo = getRepository(Astro.locals);
-const profile = await repo.getProfile();
+const profile = await repo.getProfile({ includeLists: false });
 ---
 
-<BaseLayout title="Not found" profile={profile}>
+<BaseLayout title="Not found" profile={profile} noindex={true}>
   <div class="col page">
-    <h1 class="page-h reveal">Not found</h1>
+    <h1 class="page-h">Not found</h1>
     <p class="muted reveal">Nothing at this address.</p>
     <div class="reveal">
       <a class="btn btn-tonal sl ripple" href="/">Go home</a>

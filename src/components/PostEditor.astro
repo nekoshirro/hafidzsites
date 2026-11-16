@@ -230,6 +230,104 @@ const today = new Date().toISOString().slice(0, 10);
     }
   });
 
+  function setPreviewMessage(text: string): void {
+    if (!previewProse) return;
+    const p = document.createElement('p');
+    p.className = 'empty-line';
+    p.textContent = text;
+    previewProse.replaceChildren(p);
+  }
+
+  const PREVIEW_ALLOWED_TAGS = new Set([
+    'a', 'blockquote', 'br', 'code', 'del', 'div', 'em', 'figcaption', 'figure',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'img', 'li', 'ol', 'p', 'pre',
+    'span', 'strong', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul',
+  ]);
+  const SAFE_REL_TOKENS = new Set(['noopener', 'noreferrer', 'nofollow', 'me', 'external']);
+
+  function isSafePreviewHref(value: string): boolean {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    for (let i = 0; i < trimmed.length; i++) {
+      const code = trimmed.charCodeAt(i);
+      if (code <= 0x1f || code === 0x7f) return false;
+    }
+    if (trimmed.startsWith('/')) {
+      return !trimmed.startsWith('//') && !trimmed.startsWith('/\\') && !trimmed.includes('\\');
+    }
+    return /^(https?:\/\/|mailto:)/i.test(trimmed);
+  }
+
+  function isSafePreviewSrc(value: string): boolean {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    for (let i = 0; i < trimmed.length; i++) {
+      const code = trimmed.charCodeAt(i);
+      if (code <= 0x1f || code === 0x7f) return false;
+    }
+    if (trimmed.startsWith('/')) {
+      return !trimmed.startsWith('//') && !trimmed.startsWith('/\\') && !trimmed.includes('\\');
+    }
+    return /^https?:\/\//i.test(trimmed);
+  }
+
+  function renderSafePreviewHtml(rawHtml: string): void {
+    if (!previewProse) return;
+    if (!rawHtml) {
+      setPreviewMessage('Nothing to preview yet.');
+      return;
+    }
+    const parsed = new DOMParser().parseFromString(rawHtml, 'text/html');
+    const elements = Array.from(parsed.body.querySelectorAll('*'));
+    for (const el of elements) {
+      const tag = el.tagName.toLowerCase();
+      if (!PREVIEW_ALLOWED_TAGS.has(tag)) {
+        el.remove();
+        continue;
+      }
+      for (const attr of Array.from(el.attributes)) {
+        const name = attr.name.toLowerCase();
+        const val = attr.value;
+        if (name === 'class' && /^[a-zA-Z0-9 _-]+$/.test(val)) {
+          continue;
+        }
+        if (tag === 'a') {
+          if (name === 'href' && isSafePreviewHref(val)) continue;
+          if (name === 'target' && val === '_blank') continue;
+          if (name === 'title') continue;
+          if (name === 'rel') {
+            const safeRel = val
+              .toLowerCase()
+              .split(/\s+/)
+              .filter((tok) => SAFE_REL_TOKENS.has(tok));
+            if (safeRel.length > 0) {
+              el.setAttribute('rel', safeRel.join(' '));
+              continue;
+            }
+          }
+        } else if (tag === 'img') {
+          if (name === 'src' && isSafePreviewSrc(val)) continue;
+          if (name === 'alt' || name === 'title') continue;
+          if ((name === 'width' || name === 'height') && /^\d+$/.test(val)) continue;
+          if (name === 'loading' && (val === 'lazy' || val === 'eager')) continue;
+          if (name === 'decoding' && val === 'async') continue;
+        }
+        el.removeAttribute(attr.name);
+      }
+      if (tag === 'a' && el.getAttribute('target') === '_blank') {
+        const relSet = new Set((el.getAttribute('rel') ?? '').split(/\s+/).filter(Boolean));
+        relSet.add('noopener');
+        relSet.add('noreferrer');
+        el.setAttribute('rel', Array.from(relSet).join(' '));
+      }
+    }
+    const frag = document.createDocumentFragment();
+    while (parsed.body.firstChild) {
+      frag.appendChild(document.adoptNode(parsed.body.firstChild));
+    }
+    previewProse.replaceChildren(frag);
+  }
+
   async function setMode(mode: 'edit' | 'preview'): Promise<void> {
     if (!editBtn || !previewBtn || !form || !previewPane || !previewTitle || !previewProse) return;
     const isPreview = mode === 'preview';
@@ -240,17 +338,17 @@ const today = new Date().toISOString().slice(0, 10);
 
     if (isPreview) {
       previewTitle.textContent = titleInput?.value.trim() || 'Untitled post';
-      previewProse.innerHTML = '<p class="empty-line">Rendering preview…</p>';
+      setPreviewMessage('Rendering preview…');
       const res = await fetch('/api/posts/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ markdown: bodyInput?.value ?? '' }),
       }).catch(() => null);
       if (res?.ok) {
-        const data = (await res.json()) as { html: string };
-        previewProse.innerHTML = data.html || '<p class="empty-line">Nothing to preview yet.</p>';
+        const data = (await res.json().catch(() => null)) as { html?: string } | null;
+        renderSafePreviewHtml(data?.html ?? '');
       } else {
-        previewProse.innerHTML = '<p class="empty-line">Could not render preview.</p>';
+        setPreviewMessage('Could not render preview.');
       }
     }
   }

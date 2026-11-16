@@ -16,5 +16,6 @@ declare namespace App {
       isAuthenticated: boolean;
       username: string | null;
     };
+    cspNonce?: string;
   }
 }

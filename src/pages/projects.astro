@@ -6,13 +6,16 @@ import { getRepository } from '../lib/context';
 export const prerender = false;
 
 const repo = getRepository(Astro.locals);
-const [profile, projects] = await Promise.all([repo.getProfile(), repo.listProjects()]);
+const [profile, projects] = await Promise.all([
+  repo.getProfile({ includeLists: false }),
+  repo.listProjects(),
+]);
 const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
 ---
 
 <BaseLayout title="Projects" profile={profile} activeNav="projects">
   <div class="col page">
-    <h1 class="page-h reveal">Projects</h1>
+    <h1 class="page-h">Projects</h1>
 
     {
       isAuthenticated && (
@@ -206,7 +209,11 @@ const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
     if (editBtn) {
       const raw = editBtn.dataset.editProject;
       if (raw) {
-        openProjectDialog(JSON.parse(raw));
+        try {
+          openProjectDialog(JSON.parse(raw));
+        } catch {
+          showSnackbar('Couldn’t open project editor.');
+        }
       }
       return;
     }

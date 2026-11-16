@@ -1,3 +1,5 @@
+import { hasControlChar } from './validation';
+
 export const SESSION_COOKIE_NAME = 'portfolio_session';
 const DEFAULT_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
@@ -156,8 +158,12 @@ export async function verifySessionToken(
     const parsed = JSON.parse(new TextDecoder().decode(payloadBytes)) as Partial<SessionPayload>;
     if (
       typeof parsed.sub !== 'string' ||
+      parsed.sub.trim().length === 0 ||
       typeof parsed.iat !== 'number' ||
-      typeof parsed.exp !== 'number'
+      !Number.isFinite(parsed.iat) ||
+      typeof parsed.exp !== 'number' ||
+      !Number.isFinite(parsed.exp) ||
+      parsed.iat > parsed.exp
     ) {
       return null;
     }
@@ -182,7 +188,13 @@ export function getSessionCookie(cookieHeader: string | null): string | undefine
     if (eqIndex === -1) continue;
     const name = pair.slice(0, eqIndex).trim();
     if (name === SESSION_COOKIE_NAME) {
-      return decodeURIComponent(pair.slice(eqIndex + 1).trim());
+      const rawValue = pair.slice(eqIndex + 1).trim();
+      if (!rawValue) return undefined;
+      try {
+        return decodeURIComponent(rawValue);
+      } catch {
+        return undefined;
+      }
     }
   }
   return undefined;
@@ -222,7 +234,7 @@ export function buildClearSessionCookieHeader(isHttps: boolean): string {
 
 /**
  * Basic CSRF check for mutating requests:
- * rejects explicit cross-site Origin or Sec-Fetch-Site headers.
+ * rejects explicit cross-site Sec-Fetch-Site, Origin, or Referer headers.
  */
 export function isSameOriginRequest(request: Request): boolean {
   const secFetchSite = request.headers.get('sec-fetch-site');
@@ -230,12 +242,31 @@ export function isSameOriginRequest(request: Request): boolean {
     return false;
   }
 
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(request.url);
+  } catch {
+    return false;
+  }
+
+  const allowedOrigins = new Set<string>([parsedUrl.origin]);
+  if (parsedUrl.protocol === 'http:' && isHttpsRequest(request, parsedUrl)) {
+    allowedOrigins.add(`https://${parsedUrl.host}`);
+  }
+
   const origin = request.headers.get('origin');
   if (origin) {
     try {
-      const requestUrl = new URL(request.url);
-      const originUrl = new URL(origin);
-      return originUrl.origin === requestUrl.origin;
+      return allowedOrigins.has(new URL(origin).origin);
+    } catch {
+      return false;
+    }
+  }
+
+  const referer = request.headers.get('referer');
+  if (referer) {
+    try {
+      return allowedOrigins.has(new URL(referer).origin);
     } catch {
       return false;
     }
@@ -244,11 +275,118 @@ export function isSameOriginRequest(request: Request): boolean {
   return true;
 }
 
+export function isHttpsRequest(request: Request, url: URL): boolean {
+  if (url.protocol === 'https:') return true;
+  const forwardedProto = request.headers.get('x-forwarded-proto');
+  if (!forwardedProto) return false;
+  const firstProto = forwardedProto.split(',')[0]?.trim().toLowerCase();
+  return firstProto === 'https';
+}
+
 export function sanitizeNextPath(rawNext: string | null | undefined, fallback = '/studio'): string {
   if (!rawNext) return fallback;
   const trimmed = rawNext.trim();
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    trimmed.includes('\\') ||
+    hasControlChar(trimmed)
+  ) {
     return fallback;
   }
-  return trimmed;
+  try {
+    const parsed = new URL(trimmed, 'https://example.invalid');
+    if (parsed.origin !== 'https://example.invalid') {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+const LOGIN_RATE_WINDOW_MS = 5 * 60 * 1000;
+const LOGIN_RATE_MAX_FAILURES = 10;
+const LOGIN_RATE_MAX_BUCKETS = 2048;
+
+interface RateBucket {
+  failures: number[];
+}
+
+const loginRateBuckets = new Map<string, RateBucket>();
+
+export function getClientIp(request: Request): string {
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp && request.headers.has('cf-ray')) {
+    return cfIp.slice(0, 64);
+  }
+  const vercelForwarded = request.headers.get('x-vercel-forwarded-for');
+  if (vercelForwarded) {
+    const first = vercelForwarded.split(',')[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp.slice(0, 64);
+  if (cfIp) return cfIp.slice(0, 64);
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  return 'unknown';
+}
+
+function pruneFailures(failures: number[], nowMs: number): number[] {
+  const cutoff = nowMs - LOGIN_RATE_WINDOW_MS;
+  return failures.filter((ts) => ts > cutoff);
+}
+
+export function checkLoginRateLimit(
+  clientKey: string,
+  nowMs: number = Date.now(),
+): { allowed: boolean; retryAfterSeconds: number } {
+  const bucket = loginRateBuckets.get(clientKey);
+  if (!bucket) {
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  const recent = pruneFailures(bucket.failures, nowMs);
+  if (recent.length === 0) {
+    loginRateBuckets.delete(clientKey);
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  loginRateBuckets.set(clientKey, { failures: recent });
+  if (recent.length >= LOGIN_RATE_MAX_FAILURES) {
+    const oldest = recent[0];
+    const retryAfterMs = Math.max(1000, oldest + LOGIN_RATE_WINDOW_MS - nowMs);
+    return { allowed: false, retryAfterSeconds: Math.ceil(retryAfterMs / 1000) };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+export function recordLoginFailure(clientKey: string, nowMs: number = Date.now()): void {
+  if (loginRateBuckets.size >= LOGIN_RATE_MAX_BUCKETS && !loginRateBuckets.has(clientKey)) {
+    for (const [key, bucket] of loginRateBuckets.entries()) {
+      if (pruneFailures(bucket.failures, nowMs).length === 0) {
+        loginRateBuckets.delete(key);
+      }
+    }
+    if (loginRateBuckets.size >= LOGIN_RATE_MAX_BUCKETS) {
+      const firstKey = loginRateBuckets.keys().next().value;
+      if (firstKey !== undefined) {
+        loginRateBuckets.delete(firstKey);
+      }
+    }
+  }
+  const existing = loginRateBuckets.get(clientKey);
+  const recent = existing ? pruneFailures(existing.failures, nowMs) : [];
+  loginRateBuckets.set(clientKey, { failures: [...recent, nowMs] });
+}
+
+export function clearLoginFailures(clientKey: string): void {
+  loginRateBuckets.delete(clientKey);
+}
+
+export function resetLoginRateLimitStore(): void {
+  loginRateBuckets.clear();
 }

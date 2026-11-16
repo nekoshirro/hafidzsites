@@ -1,11 +1,11 @@
 import type { APIRoute } from 'astro';
 import { getRepository, jsonError, jsonResponse } from '../../../lib/context';
 import { postUpdateSchema } from '../../../lib/validation';
-import { guardMutation, handleApiError, parseJsonBody } from '../../../lib/api-helpers';
+import { guardMutation, handleApiError, isValidRouteParam, parseJsonBody } from '../../../lib/api-helpers';
 
 export const GET: APIRoute = async ({ params, locals }) => {
   const slug = params.slug ?? '';
-  if (!slug) return jsonError('Slug is required', 400);
+  if (!isValidRouteParam(slug, 100)) return jsonError('Slug is required', 400);
 
   try {
     const repo = getRepository(locals);
@@ -24,7 +24,7 @@ export const PATCH: APIRoute = async (context) => {
   if (denied) return denied;
 
   const slug = context.params.slug ?? '';
-  if (!slug) return jsonError('Slug is required', 400);
+  if (!isValidRouteParam(slug, 100)) return jsonError('Slug is required', 400);
 
   const parsed = await parseJsonBody(context.request);
   if (!parsed.ok) return parsed.response;
@@ -45,7 +45,7 @@ export const DELETE: APIRoute = async (context) => {
   if (denied) return denied;
 
   const slug = context.params.slug ?? '';
-  if (!slug) return jsonError('Slug is required', 400);
+  if (!isValidRouteParam(slug, 100)) return jsonError('Slug is required', 400);
 
   try {
     const repo = getRepository(context.locals);

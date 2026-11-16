@@ -28,11 +28,21 @@ const PROJECT_STATUSES: readonly [ProjectStatus, ...ProjectStatus[]] = [
  * Validates that a URL is safe for navigation or media (http:, https:, or app-relative /).
  * Rejects protocol-relative URLs (//...) and unsafe schemes like javascript: or data:.
  */
+export function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isSafeHttpOrRelativeUrl(value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed) return false;
+  if (!trimmed || hasControlChar(trimmed)) return false;
   if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//');
+    return !trimmed.startsWith('//') && !trimmed.startsWith('/\\') && !trimmed.includes('\\');
   }
   try {
     const parsed = new URL(trimmed);
@@ -152,7 +162,16 @@ export const profileUpdateSchema = z.object({
 const isoDateSchema = z
   .string()
   .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format')
+  .refine((val) => {
+    const [y, m, d] = val.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return (
+      dt.getUTCFullYear() === y &&
+      dt.getUTCMonth() === m - 1 &&
+      dt.getUTCDate() === d
+    );
+  }, 'Invalid calendar date');
 
 export const postCreateSchema = z.object({
   slug: slugSchema.optional(),

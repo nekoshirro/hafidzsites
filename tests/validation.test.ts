@@ -17,6 +17,10 @@ describe('URL and slug helpers', () => {
     expect(isSafeHttpOrRelativeUrl('/images/avatar.svg')).toBe(true);
 
     expect(isSafeHttpOrRelativeUrl('//evil.com')).toBe(false);
+    expect(isSafeHttpOrRelativeUrl('/\\evil.com')).toBe(false);
+    expect(isSafeHttpOrRelativeUrl('/path\\evil')).toBe(false);
+    expect(isSafeHttpOrRelativeUrl('https://example.com/a\nb')).toBe(false);
+    expect(isSafeHttpOrRelativeUrl('/bad\x00path')).toBe(false);
     expect(isSafeHttpOrRelativeUrl('javascript:alert(1)')).toBe(false);
     expect(isSafeHttpOrRelativeUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
     expect(isSafeHttpOrRelativeUrl('')).toBe(false);
@@ -137,5 +141,28 @@ describe('Zod validation schemas', () => {
         footerLinks: [],
       }),
     ).toThrow();
+    expect(() =>
+      postCreateSchema.parse({
+        title: 'Bad Date',
+        pubDate: '2026-02-30',
+        draft: false,
+      }),
+    ).toThrow();
+
+    expect(() =>
+      postCreateSchema.parse({
+        title: 'Bad Month',
+        pubDate: '2026-13-01',
+        draft: false,
+      }),
+    ).toThrow();
+
+    expect(
+      postCreateSchema.parse({
+        title: 'Leap Day',
+        pubDate: '2024-02-29',
+        draft: false,
+      }).pubDate,
+    ).toBe('2024-02-29');
   });
 });

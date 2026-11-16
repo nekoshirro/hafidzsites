@@ -1,8 +1,13 @@
 import type { APIRoute } from 'astro';
 import {
   buildSessionCookieHeader,
+  checkLoginRateLimit,
+  clearLoginFailures,
   createSessionToken,
+  getClientIp,
+  isHttpsRequest,
   isSameOriginRequest,
+  recordLoginFailure,
   sanitizeNextPath,
   verifyCredentials,
 } from '../../../lib/auth';
@@ -25,6 +30,10 @@ export const POST: APIRoute = async (context) => {
     let nextPath = '/studio';
 
     if (isForm) {
+      const contentLength = Number(context.request.headers.get('content-length') ?? '0');
+      if (Number.isFinite(contentLength) && contentLength > 64 * 1024) {
+        return jsonError('Request payload too large', 413);
+      }
       const form = await context.request.formData();
       rawInput = {
         username: typeof form.get('username') === 'string' ? form.get('username') : undefined,
@@ -43,18 +52,45 @@ export const POST: APIRoute = async (context) => {
       }
     }
 
-    const input = loginSchema.parse(rawInput);
+    const clientIp = getClientIp(context.request);
+    const rate = checkLoginRateLimit(clientIp);
+    if (!rate.allowed) {
+      if (isForm) {
+        return new Response(null, {
+          status: 303,
+          headers: {
+            Location: `/login?error=ratelimit&next=${encodeURIComponent(nextPath)}`,
+            'Retry-After': String(rate.retryAfterSeconds),
+          },
+        });
+      }
+      return jsonResponse(
+        { ok: false, error: 'Too many sign-in attempts. Try again later.' },
+        429,
+        { 'Retry-After': String(rate.retryAfterSeconds) },
+      );
+    }
+
+    const parsedInput = loginSchema.safeParse(rawInput);
+    if (!parsedInput.success) {
+      if (isForm) {
+        return context.redirect(
+          `/login?error=invalid&next=${encodeURIComponent(nextPath)}`,
+          303,
+        );
+      }
+      return handleApiError(parsedInput.error);
+    }
+    const input = parsedInput.data;
     const env = getAuthEnv(context.locals);
     const check = await verifyCredentials(input.username, input.password, env);
 
     if (!check.configured) {
-      return jsonError(
-        'Studio authentication is not configured. Set ADMIN_PASSWORD and SESSION_SECRET (16+ chars) in environment secrets.',
-        503,
-      );
+      return jsonError('Studio authentication is not configured on the server.', 503);
     }
 
     if (!check.ok) {
+      recordLoginFailure(clientIp);
       if (isForm) {
         return context.redirect(
           `/login?error=invalid&next=${encodeURIComponent(nextPath)}`,
@@ -64,8 +100,9 @@ export const POST: APIRoute = async (context) => {
       return jsonError('Invalid credentials', 401);
     }
 
+    clearLoginFailures(clientIp);
     const token = await createSessionToken(check.username, env.SESSION_SECRET as string);
-    const isHttps = context.url.protocol === 'https:';
+    const isHttps = isHttpsRequest(context.request, context.url);
     const cookieHeader = buildSessionCookieHeader(token, { isHttps });
 
     if (isForm) {
@@ -75,6 +112,7 @@ export const POST: APIRoute = async (context) => {
         headers: {
           Location: `${nextPath}${sep}m=signed-in`,
           'Set-Cookie': cookieHeader,
+          'Cache-Control': 'no-store',
         },
       });
     }

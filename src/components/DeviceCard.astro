@@ -1,4 +1,5 @@
 ---
+import OptimizedPicture from './OptimizedPicture.astro';
 import type { DeviceItem, DeviceKind } from '../data/site';
 
 interface Props {
@@ -20,11 +21,11 @@ const KIND_ICON: Record<DeviceKind, string> = {
     <span class:list={['device-ic', { 'has-img': Boolean(device.image) }]}>
       {
         device.image ? (
-          <img
+          <OptimizedPicture
             src={device.image}
             alt=""
-            width="48"
-            height="48"
+            width={48}
+            height={48}
             loading="lazy"
             decoding="async"
           />

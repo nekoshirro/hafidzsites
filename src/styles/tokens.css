@@ -49,7 +49,7 @@
 
   /* Typography */
   --font-brand: "Google Sans Flex", "Google Sans", system-ui, sans-serif;
-  --font-mono: "Google Sans Mono", "Google Sans Flex", "Google Sans", ui-monospace, monospace;
+  --font-mono: "Google Sans Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Layout */
   --gutter: 24px;

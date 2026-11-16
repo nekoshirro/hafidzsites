@@ -25,19 +25,25 @@ const {
   deleteRedirect,
 } = Astro.props;
 
+const isoDatetime =
+  pubDate instanceof Date ? pubDate.toISOString().slice(0, 10) : pubDate;
 const formattedDate =
   pubDate instanceof Date ? formatDate(pubDate) : formatIsoDate(pubDate);
-
-const metaText =
-  typeof readingTimeMinutes === 'number'
-    ? `${formattedDate} · ${readingTimeMinutes} min read`
-    : formattedDate;
 ---
 
 <li class:list={[wrapRow || showActions ? 'row-wrap reveal' : 'reveal']}>
-  <a class:list={['post-row', 'sl', 'ripple', { 'is-draft': draft }]} href={`/blog/${slug}`}>
+  <a
+    class:list={['post-row', 'sl', 'ripple', { 'is-draft': draft }]}
+    href={`/blog/${encodeURIComponent(slug)}`}
+  >
     <span class="pr-meta">
-      <span>{metaText}</span>
+      <time datetime={isoDatetime}>{formattedDate}</time>
+      {typeof readingTimeMinutes === 'number' && (
+        <>
+          <span class="meta-sep" aria-hidden="true">·</span>
+          <span>{readingTimeMinutes} min read</span>
+        </>
+      )}
       {draft && <span class="badge">Draft</span>}
     </span>
     <span class="pr-title">{title}</span>

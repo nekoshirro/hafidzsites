@@ -41,6 +41,26 @@ describe('renderMarkdown & sanitizeHtml', () => {
       '<p onclick="evil()">Hi</p><img src="/x.png" onerror="alert(1)"><svg onload="alert(1)"><script>bad()</script></svg><a href="javascript:evil()">bad</a><a href="&#106;avascript:evil()">encoded</a><iframe src="https://evil.com"></iframe>',
     );
     expect(rawSanitized).toBe('<p>Hi</p><img src="/x.png"><a>bad</a><a>encoded</a>');
+
+    const nestedAndRel = sanitizeHtml(
+      '<sc<svg></svg>ript>alert(1)</script><a href="https://example.com" target="_blank" rel="opener nofollow">safe</a>',
+    );
+    expect(nestedAndRel).not.toContain('<script');
+    expect(nestedAndRel).not.toContain('alert(1)');
+    expect(nestedAndRel).not.toMatch(/\bopener\b/);
+    expect(nestedAndRel).toContain('rel="nofollow noopener noreferrer"');
+
+    // Regression tests for tag stitching, quoted '>' attribute breakout, unclosed tags, and entity obfuscation
+    const stitched = sanitizeHtml('<sc<foo>ript>alert(1)</sc<foo>ript>');
+    expect(stitched).toBe('');
+    expect(sanitizeHtml('<sc<foo>ript>alert(1)</script>')).not.toContain('<script');
+    expect(sanitizeHtml('<a title=">" onmouseover="alert(1)">x</a>')).toBe('<a title="&gt;">x</a>');
+    expect(sanitizeHtml('<script src="https://evil.com" <p>hi</p>')).not.toMatch(/<script\b/i);
+    expect(
+      sanitizeHtml(
+        '<a href="&#X6A;avascript:alert(1)">a</a><a href="javascript&colon;alert(1)">b</a><a href="java&Tab;script:alert(1)">c</a><a href="&#106avascript:alert(1)">d</a><a href="/">home</a>',
+      ),
+    ).toBe('<a>a</a><a>b</a><a>c</a><a>d</a><a href="/">home</a>');
   });
 
   it('does not double-escape query parameters or quotes in links and images', () => {

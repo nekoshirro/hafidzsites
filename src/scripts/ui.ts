@@ -154,7 +154,7 @@ function initReveals(): void {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         const el = entry.target as HTMLElement;
-        el.style.setProperty('--reveal-delay', `${Math.min(batchIndex++, 8) * 70}ms`);
+        el.style.setProperty('--reveal-delay', `${Math.min(batchIndex++, 5) * 45}ms`);
         el.classList.add('is-inview');
         observer.unobserve(el);
       }
@@ -165,7 +165,7 @@ function initReveals(): void {
   let sideBatch = 0;
   items.forEach((el) => {
     if (el.closest('.home-side')) {
-      el.style.setProperty('--reveal-delay', `${Math.min(sideBatch++, 8) * 60}ms`);
+      el.style.setProperty('--reveal-delay', `${Math.min(sideBatch++, 5) * 45}ms`);
       el.classList.add('is-inview');
       return;
     }
@@ -292,7 +292,8 @@ function initWaveIntro(onRevealPage: () => void): boolean {
 
     const range = document.createRange();
     range.selectNodeContents(greet);
-    const greetRect = range.getBoundingClientRect();
+    const rawRect = range.getBoundingClientRect();
+    const greetRect = rawRect.width > 0 ? rawRect : greet.getBoundingClientRect();
     const moveRect = waveMove.getBoundingClientRect();
     const padLeft = (moveRect.width * 40) / 960;
     const dx = greetRect.left - (moveRect.left + padLeft);
@@ -336,7 +337,7 @@ function initAppBarScroll(): void {
 function initAvatarFade(): void {
   document.querySelectorAll<HTMLImageElement>('.av-img').forEach((img) => {
     const markLoaded = (): void => {
-      img.parentElement?.classList.add('is-loaded');
+      img.closest('.av')?.classList.add('is-loaded');
     };
     if (img.complete && img.naturalWidth > 0) {
       markLoaded();
@@ -512,6 +513,13 @@ function initSongPreviews(): void {
       }
     });
 
+    audio.addEventListener('error', () => {
+      if (activeRow === row) {
+        setRowPlaying(row, false, true);
+        showSnackbar('Couldn’t load audio preview.');
+      }
+    });
+
     setRowPlaying(row, true, false);
     void audio.play().catch(() => {
       setRowPlaying(row, false, true);
@@ -591,8 +599,24 @@ function initSkillBars(): void {
   groups.forEach((group) => observer.observe(group));
 }
 
+function initPasswordToggle(): void {
+  const passInput = document.querySelector<HTMLInputElement>('#login-pass');
+  const toggleBtn = document.querySelector<HTMLButtonElement>('#toggle-pass-btn');
+  const iconEl = toggleBtn?.querySelector<HTMLElement>('[data-pass-ic]');
+  if (!passInput || !toggleBtn || !iconEl) return;
+
+  toggleBtn.addEventListener('click', () => {
+    const nextVisible = passInput.type === 'password';
+    passInput.type = nextVisible ? 'text' : 'password';
+    toggleBtn.setAttribute('aria-pressed', String(nextVisible));
+    toggleBtn.setAttribute('aria-label', nextVisible ? 'Hide password' : 'Show password');
+    iconEl.textContent = nextVisible ? 'visibility_off' : 'visibility';
+  });
+}
+
 export function initUI(): void {
   initThemeToggle();
+  initPasswordToggle();
   initSongPreviews();
   initSkillBars();
   initSmoothScroll();

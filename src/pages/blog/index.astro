@@ -9,14 +9,14 @@ export const prerender = false;
 const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
 const repo = getRepository(Astro.locals);
 const [profile, posts] = await Promise.all([
-  repo.getProfile(),
+  repo.getProfile({ includeLists: false }),
   repo.listPosts({ includeDrafts: isAuthenticated }),
 ]);
 ---
 
 <BaseLayout title="Writing" profile={profile} activeNav="writing" hasFab={isAuthenticated}>
   <div class="col page">
-    <h1 class="page-h reveal">Writing</h1>
+    <h1 class="page-h">Writing</h1>
     {
       posts.length > 0 ? (
         <ul class="list">

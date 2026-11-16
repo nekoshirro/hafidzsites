@@ -11,7 +11,7 @@ const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
 const repo = getRepository(Astro.locals);
 
 const [profile, post] = await Promise.all([
-  repo.getProfile(),
+  repo.getProfile({ includeLists: false }),
   slug ? repo.getPostBySlug(slug, { includeDrafts: isAuthenticated }) : Promise.resolve(null),
 ]);
 
@@ -30,10 +30,13 @@ const readMinutes = post ? estimateReadingTime(post.body, post.readingTime ?? un
       description={post.description}
       profile={profile}
       activeNav="writing"
+      ogType="article"
+      publishedTime={post.pubDate}
     >
       <div class="col post-top reveal">
         <a class="back sl ripple" href="/blog">
-          ← Writing
+          <span class="ms" aria-hidden="true">arrow_back</span>
+          Writing
         </a>
         {isAuthenticated && (
           <div class="post-actions">
@@ -63,7 +66,9 @@ const readMinutes = post ? estimateReadingTime(post.body, post.readingTime ?? un
           <header class="art-head reveal">
             <h1 class="art-title">{post.title}</h1>
             <p class="art-meta">
-              {formatIsoDate(post.pubDate)} · {readMinutes} min read
+              <time datetime={post.pubDate}>{formatIsoDate(post.pubDate)}</time>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span>{readMinutes} min read</span>
               {post.draft && (
                 <>
                   {' '}
@@ -77,9 +82,9 @@ const readMinutes = post ? estimateReadingTime(post.body, post.readingTime ?? un
       </div>
     </BaseLayout>
   ) : (
-    <BaseLayout title="Not found" profile={profile}>
+    <BaseLayout title="Not found" profile={profile} noindex={true}>
       <div class="col page">
-        <h1 class="page-h reveal">Not found</h1>
+        <h1 class="page-h">Not found</h1>
         <p class="muted reveal">Nothing at this address.</p>
         <div class="reveal">
           <a class="btn btn-tonal sl ripple" href="/">

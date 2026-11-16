@@ -1,6 +1,7 @@
 ---
-import { siteConfig, type SiteConfig } from '../data/site';
+import OptimizedPicture from './OptimizedPicture.astro';
 import SocialIcons from './SocialIcons.astro';
+import { siteConfig, type SiteConfig } from '../data/site';
 
 interface Props {
   profile?: SiteConfig;
@@ -14,14 +15,16 @@ const { profile = siteConfig } = Astro.props;
     profile.avatar && (
       <div class="hero-av-wrap reveal">
         <span class="av hero-av">
-          <img
-            class="av-img"
+          <OptimizedPicture
+            className="av-img"
             src={profile.avatar}
             alt={profile.wordmark}
-            width="96"
-            height="96"
-            referrerpolicy="no-referrer"
+            width={72}
+            height={72}
+            loading="eager"
             decoding="async"
+            fetchpriority="high"
+            referrerpolicy="no-referrer"
           />
         </span>
       </div>
@@ -33,8 +36,8 @@ const { profile = siteConfig } = Astro.props;
   {
     profile.chips.length > 0 && (
       <ul class="chips reveal reveal-row" aria-label="About">
-        {profile.chips.map((chip, index) => (
-          <li class="chip" style={`--i: ${index}`}>
+        {profile.chips.map((chip) => (
+          <li class="chip">
             <span class="ms chip-ic" aria-hidden="true">
               {chip.icon}
             </span>
@@ -49,10 +52,10 @@ const { profile = siteConfig } = Astro.props;
   {
     profile.socials.length > 0 && (
       <ul class="socials reveal reveal-row" aria-label="Links">
-        {profile.socials.map((social, index) => {
+        {profile.socials.map((social) => {
           const isExternal = social.external ?? /^https?:\/\//i.test(social.href);
           return (
-            <li class="soc-item" style={`--i: ${index}`}>
+            <li class="soc-item">
               <a
                 class="soc icon-btn sl ripple"
                 href={social.href}

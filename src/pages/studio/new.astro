@@ -6,9 +6,9 @@ import { getRepository } from '../../lib/context';
 export const prerender = false;
 
 const repo = getRepository(Astro.locals);
-const profile = await repo.getProfile();
+const profile = await repo.getProfile({ includeLists: false });
 ---
 
-<BaseLayout title="New post" profile={profile} hideAppBar={true} isEditor={true}>
+<BaseLayout title="New post" profile={profile} hideAppBar={true} isEditor={true} noindex={true}>
   <PostEditor mode="create" />
 </BaseLayout>

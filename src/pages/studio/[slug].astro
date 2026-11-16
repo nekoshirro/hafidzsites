@@ -8,7 +8,7 @@ export const prerender = false;
 const slug = Astro.params.slug ?? '';
 const repo = getRepository(Astro.locals);
 const [profile, post] = await Promise.all([
-  repo.getProfile(),
+  repo.getProfile({ includeLists: false }),
   slug ? repo.getPostBySlug(slug, { includeDrafts: true }) : Promise.resolve(null),
 ]);
 
@@ -24,13 +24,14 @@ if (!post) {
       profile={profile}
       hideAppBar={true}
       isEditor={true}
+      noindex={true}
     >
       <PostEditor mode="edit" post={post} />
     </BaseLayout>
   ) : (
-    <BaseLayout title="Not found" profile={profile}>
+    <BaseLayout title="Not found" profile={profile} noindex={true}>
       <div class="col page">
-        <h1 class="page-h reveal">Post not found</h1>
+        <h1 class="page-h">Post not found</h1>
         <p class="muted reveal">No post exists with that slug.</p>
         <div class="reveal">
           <a class="btn btn-tonal sl ripple" href="/studio">

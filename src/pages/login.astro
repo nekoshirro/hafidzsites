@@ -11,28 +11,31 @@ if (Astro.locals.auth?.isAuthenticated) {
 }
 
 const repo = getRepository(Astro.locals);
-const profile = await repo.getProfile();
+const profile = await repo.getProfile({ includeLists: false });
 const authEnv = getAuthEnv(Astro.locals);
 const configured = isAuthConfigured(authEnv);
-const hasError = Astro.url.searchParams.get('error') === 'invalid';
+const errorCode = Astro.url.searchParams.get('error');
+const hasInvalidError = errorCode === 'invalid';
+const hasRateLimitError = errorCode === 'ratelimit';
+const hasError = hasInvalidError || hasRateLimitError;
 ---
 
-<BaseLayout title="Sign in" profile={profile}>
+<BaseLayout title="Sign in" profile={profile} noindex={true}>
   <div class="col login-wrap">
-    <h1 class="page-h reveal">Studio sign in</h1>
+    <h1 class="page-h">Studio sign in</h1>
     <p class="muted reveal">
       Sign in to customize your profile, devices, projects, music, and writing.
     </p>
 
     {
       !configured && (
-        <p class="tf-support is-error reveal" style="padding-left: 0; margin-bottom: 16px;">
+        <p class="tf-support is-error login-config-err reveal">
           <span class="ms" aria-hidden="true">
             error
           </span>
           <span>
             Authentication is not configured. Set ADMIN_PASSWORD and SESSION_SECRET (16+ chars) in
-            .dev.vars or Cloudflare Worker secrets.
+            .dev.vars or worker environment secrets.
           </span>
         </p>
       )
@@ -87,13 +90,17 @@ const hasError = Astro.url.searchParams.get('error') === 'invalid';
               <span class="ms" aria-hidden="true">
                 error
               </span>
-              <span>Invalid username or password.</span>
+              <span>
+                {hasRateLimitError
+                  ? 'Too many sign-in attempts. Wait a few minutes and try again.'
+                  : 'Invalid username or password.'}
+              </span>
             </p>
           )
         }
       </div>
 
-      <div class="dlg-actions" style="margin-top: 8px;">
+      <div class="dlg-actions login-actions">
         <a class="btn btn-text sl ripple" href="/">
           Back home
         </a>
@@ -107,18 +114,3 @@ const hasError = Astro.url.searchParams.get('error') === 'invalid';
     </form>
   </div>
 </BaseLayout>
-
-<script>
-  const passInput = document.querySelector<HTMLInputElement>('#login-pass');
-  const toggleBtn = document.querySelector<HTMLButtonElement>('#toggle-pass-btn');
-  const iconEl = toggleBtn?.querySelector<HTMLElement>('[data-pass-ic]');
-
-  toggleBtn?.addEventListener('click', () => {
-    if (!passInput || !iconEl) return;
-    const nextVisible = passInput.type === 'password';
-    passInput.type = nextVisible ? 'text' : 'password';
-    toggleBtn.setAttribute('aria-pressed', String(nextVisible));
-    toggleBtn.setAttribute('aria-label', nextVisible ? 'Hide password' : 'Show password');
-    iconEl.textContent = nextVisible ? 'visibility_off' : 'visibility';
-  });
-</script>

@@ -192,6 +192,24 @@ describe('D1PortfolioRepository with SQLite migrations', () => {
   const migrationPath = path.resolve(process.cwd(), 'migrations', '0001_initial.sql');
   const migrationSql = fs.readFileSync(migrationPath, 'utf8');
 
+  it('auto-creates schema on an empty D1 database when migrations were not applied yet', async () => {
+    const emptyDb = createSqliteD1('');
+    const repo = new D1PortfolioRepository(emptyDb);
+    const [profile, posts] = await Promise.all([
+      repo.getProfile(),
+      repo.listPosts({ includeDrafts: false }),
+    ]);
+    expect(profile.wordmark).toBe('Hafidz Muzakky');
+    expect(profile.devices.length).toBeGreaterThanOrEqual(4);
+    expect(posts.length).toBeGreaterThanOrEqual(4);
+
+    const slimProfile = await repo.getProfile({ includeLists: false });
+    expect(slimProfile.wordmark).toBe('Hafidz Muzakky');
+    expect(slimProfile.songs).toEqual([]);
+    expect(slimProfile.devices).toEqual([]);
+    expect(slimProfile.projects).toEqual([]);
+  });
+
   it('auto-seeds initial data and performs full CRUD against SQLite D1', async () => {
     const db = createSqliteD1(migrationSql);
     const repo = new D1PortfolioRepository(db);

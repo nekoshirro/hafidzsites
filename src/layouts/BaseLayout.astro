@@ -1,6 +1,7 @@
 ---
 import '../styles/tokens.css';
 import '../styles/global.css';
+import OptimizedPicture from '../components/OptimizedPicture.astro';
 import { siteConfig, type SiteConfig } from '../data/site';
 
 interface Props {
@@ -11,6 +12,9 @@ interface Props {
   hideAppBar?: boolean;
   hasFab?: boolean;
   isEditor?: boolean;
+  noindex?: boolean;
+  ogType?: 'website' | 'article';
+  publishedTime?: string;
 }
 
 const {
@@ -21,55 +25,71 @@ const {
   hideAppBar = false,
   hasFab = false,
   isEditor = false,
+  noindex = false,
+  ogType = 'website',
+  publishedTime,
 } = Astro.props;
 
 const isAuthenticated = Boolean(Astro.locals.auth?.isAuthenticated);
+const cspNonce = Astro.locals.cspNonce;
 const pageTitle = title ? `${title} | ${profile.wordmark}` : profile.wordmark;
 const isWriting = activeNav === 'writing';
 const isProjects = activeNav === 'projects';
 const isStudio = activeNav === 'studio';
 
-const BASE_ICON_NAMES = [
-  'add',
+const canonicalUrl = new URL(Astro.url.pathname, Astro.url.origin).toString();
+const ogImageUrl = profile.avatar
+  ? new URL(profile.avatar, Astro.url.origin).toString()
+  : new URL('/favicon.png', Astro.url.origin).toString();
+
+const PUBLIC_ICON_NAMES = [
   'arrow_back',
-  'broken_image',
-  'check',
-  'check_circle',
+  'arrow_forward',
   'close',
-  'cloud_upload',
   'code',
   'computer',
   'dark_mode',
-  'delete',
-  'devices',
-  'edit',
   'edit_note',
-  'error',
   'folder',
   'light_mode',
   'location_on',
-  'login',
-  'logout',
   'mail',
   'music_note',
   'open_in_new',
-  'pause',
-  'person',
-  'play_arrow',
-  'preview',
-  'save',
   'school',
   'science',
   'smartphone',
   'tablet_android',
   'terminal',
   'translate',
+];
+
+const AUTH_ICON_NAMES = [
+  'add',
+  'broken_image',
+  'check',
+  'check_circle',
+  'cloud_upload',
+  'delete',
+  'devices',
+  'edit',
+  'error',
+  'login',
+  'logout',
+  'pause',
+  'person',
+  'play_arrow',
+  'preview',
+  'save',
   'visibility',
   'visibility_off',
   'work',
 ];
 
-const iconSet = new Set(BASE_ICON_NAMES);
+const isLoginRoute = Astro.url.pathname.toLowerCase() === '/login';
+const iconSet = new Set(
+  isAuthenticated || isLoginRoute ? [...PUBLIC_ICON_NAMES, ...AUTH_ICON_NAMES] : PUBLIC_ICON_NAMES,
+);
 for (const chip of profile.chips) {
   const name = chip.icon.trim();
   if (name) {
@@ -87,12 +107,29 @@ const materialSymbolsHref = `https://fonts.googleapis.com/css2?family=Material+S
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content={profile.wordmark} />
+    <meta property="og:image" content={ogImageUrl} />
+    {ogType === 'article' && publishedTime && (
+      <meta property="article:published_time" content={publishedTime} />
+    )}
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f9ff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c131d" />
-    <script is:inline>
+    <link rel="expect" href="#main" blocking="render" />
+    <script is:inline nonce={cspNonce}>
       (() => {
         const root = document.documentElement;
         try {
@@ -178,33 +215,9 @@ const materialSymbolsHref = `https://fonts.googleapis.com/css2?family=Material+S
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,1..1000,0..100&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Google+Sans+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,400..700,0..100&family=Google+Sans+Mono:wght@400;500&display=swap"
     />
     <link rel="stylesheet" href={materialSymbolsHref} />
-    <style is:inline>
-      html.lenis,
-      html.lenis body {
-        height: auto;
-      }
-      .lenis:not(.lenis-autoToggle).lenis-stopped {
-        overflow: clip;
-      }
-      .lenis [data-lenis-prevent],
-      .lenis [data-lenis-prevent-wheel],
-      .lenis [data-lenis-prevent-touch],
-      .lenis [data-lenis-prevent-vertical],
-      .lenis [data-lenis-prevent-horizontal] {
-        overscroll-behavior: contain;
-      }
-      .lenis.lenis-smooth iframe {
-        pointer-events: none;
-      }
-      .lenis.lenis-autoToggle {
-        transition-behavior: allow-discrete;
-        transition-property: overflow;
-        transition-duration: 1ms;
-      }
-    </style>
   </head>
   <body>
     <div class:list={['app', { 'has-fab': hasFab, 'is-editor': isEditor }]}>
@@ -217,14 +230,15 @@ const materialSymbolsHref = `https://fonts.googleapis.com/css2?family=Material+S
               <a class="brand sl ripple" href="/">
                 <span class="av">
                   {profile.avatar ? (
-                    <img
-                      class="av-img"
+                    <OptimizedPicture
+                      className="av-img"
                       src={profile.avatar}
                       alt=""
-                      width="36"
-                      height="36"
-                      referrerpolicy="no-referrer"
+                      width={36}
+                      height={36}
+                      loading="eager"
                       decoding="async"
+                      referrerpolicy="no-referrer"
                     />
                   ) : (
                     <span aria-hidden="true">{profile.initials}</span>

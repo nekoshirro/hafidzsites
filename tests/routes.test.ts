@@ -21,6 +21,7 @@ import { GET as projectsGet, POST as projectsPost } from '../src/pages/api/proje
 import { DELETE as projectDelete, PATCH as projectPatch } from '../src/pages/api/projects/[id]';
 import { POST as mediaPost } from '../src/pages/api/media';
 import { GET as mediaGet } from '../src/pages/media/[...key]';
+import { resetLoginRateLimitStore } from '../src/lib/auth';
 
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const VERCEL_OUTPUT_DIR = path.resolve(process.cwd(), '.vercel', 'output');
@@ -106,6 +107,14 @@ describe('built Cloudflare Worker / Vercel SSR output and dual-target adapter co
     expect(astroConfig).toContain("import cloudflare from '@astrojs/cloudflare'");
     expect(astroConfig).toContain('process.env.VERCEL');
     expect(astroConfig).toContain("driver: 'memory'");
+
+    // Ensure tiny page scripts are not inlined without CSP nonces
+    const loginPage = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/login.astro'), 'utf-8');
+    expect(loginPage).not.toMatch(/<script\b/);
+
+    const middleware = fs.readFileSync(path.resolve(process.cwd(), 'src/middleware.ts'), 'utf-8');
+    expect(middleware).toContain("context.request.headers.has('x-astro-path')");
+    expect(middleware).not.toContain('x-astro-middleware-secret');
   });
 });
 
@@ -468,11 +477,103 @@ describe('API endpoints authorization, validation, and CRUD', () => {
     } as unknown as APIContext);
     expect(getRes.status).toBe(200);
     expect(getRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(getRes.headers.get('Content-Security-Policy')).toContain('sandbox');
+    expect(getRes.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
+
+    const notModifiedRes = await mediaGet({
+      params: { key },
+      request: new Request(`http://localhost:4321/media/${key}`, {
+        headers: { 'If-None-Match': '"test-etag"' },
+      }),
+      locals: { runtime: { env: { MEDIA: mockBucket } } },
+    } as unknown as APIContext);
+    expect(notModifiedRes.status).toBe(304);
 
     const traversalRes = await mediaGet({
       params: { key: '../etc/passwd' },
       locals: { runtime: { env: { MEDIA: mockBucket } } },
     } as unknown as APIContext);
     expect(traversalRes.status).toBe(404);
+  });
+
+  it('rejects non-JSON Content-Type (415), missing Content-Type (415), oversized JSON payloads (413), and brute-force logins (429)', async () => {
+    const textPlainReq = await postsPost({
+      ...makeContext({ method: 'POST', isAuthenticated: true }),
+      request: new Request('http://localhost/api/posts', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Test', description: '', body: '', draft: false }),
+        headers: { 'Content-Type': 'text/plain' },
+      }),
+    } as unknown as APIContext);
+    expect(textPlainReq.status).toBe(415);
+
+    const missingCtReq = await postsPost({
+      ...makeContext({ method: 'POST', isAuthenticated: true }),
+      request: {
+        url: 'http://localhost/api/posts',
+        method: 'POST',
+        headers: new Headers(),
+        body: null,
+        text: async () => JSON.stringify({ title: 'Test' }),
+      } as unknown as Request,
+    } as unknown as APIContext);
+    expect(missingCtReq.status).toBe(415);
+
+    const hugeReq = await postsPost({
+      ...makeContext({ method: 'POST', isAuthenticated: true }),
+      request: new Request('http://localhost/api/posts', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'Big', description: '', body: 'a'.repeat(270_000), draft: false }),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    } as unknown as APIContext);
+    expect(hugeReq.status).toBe(413);
+
+    const streamedHugeReq = await postsPost({
+      ...makeContext({ method: 'POST', isAuthenticated: true }),
+      request: new Request('http://localhost/api/posts', {
+        method: 'POST',
+        duplex: 'half',
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"body":"'));
+            controller.enqueue(new Uint8Array(270_000).fill(97));
+            controller.enqueue(new TextEncoder().encode('"}'));
+            controller.close();
+          },
+        }),
+        headers: { 'Content-Type': 'application/json' },
+      } as RequestInit),
+    } as unknown as APIContext);
+    expect(streamedHugeReq.status).toBe(413);
+
+    resetLoginRateLimitStore();
+    process.env.ADMIN_USERNAME = 'admin';
+    process.env.ADMIN_PASSWORD = 'test-password-123';
+    process.env.SESSION_SECRET = '0123456789abcdef0123456789abcdef';
+
+    for (let i = 0; i < 10; i++) {
+      const res = await loginPost(
+        makeContext({
+          method: 'POST',
+          url: 'https://portfolio.example/api/auth/login',
+          headers: { 'CF-Connecting-IP': '192.0.2.99' },
+          body: { username: 'admin', password: 'wrong' },
+        }),
+      );
+      expect(res.status).toBe(401);
+    }
+
+    const rateLimited = await loginPost(
+      makeContext({
+        method: 'POST',
+        url: 'https://portfolio.example/api/auth/login',
+        headers: { 'CF-Connecting-IP': '192.0.2.99' },
+        body: { username: 'admin', password: 'test-password-123' },
+      }),
+    );
+    expect(rateLimited.status).toBe(429);
+    expect(rateLimited.headers.get('Retry-After')).toBeTruthy();
+    resetLoginRateLimitStore();
   });
 });

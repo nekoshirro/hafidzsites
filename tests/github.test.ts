@@ -75,12 +75,41 @@ describe('getContributionGraph', () => {
     vi.restoreAllMocks();
   });
 
-  it('returns fallback grid immediately when username is blank', async () => {
+  it('returns fallback grid immediately when username is blank or invalid', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const result = await getContributionGraph('   ');
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(result.isFallback).toBe(true);
     expect(result.cells.length).toBeGreaterThan(0);
+
+    const invalid = await getContributionGraph('-bad/username?');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(invalid.isFallback).toBe(true);
+  });
+
+  it('caches live responses when cacheTtlMs is enabled', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          total: { lastYear: 77 },
+          contributions: [{ date: '2026-11-15', count: 5, level: 2 }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const first = await getContributionGraph('cached-user-1', { cacheTtlMs: 60_000 });
+    const second = await getContributionGraph('cached-user-1', { cacheTtlMs: 60_000 });
+    expect(first.total).toBe(77);
+    expect(second.total).toBe(77);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const failSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Upstream down'));
+    const errFirst = await getContributionGraph('failing-user-1', { cacheTtlMs: 60_000 });
+    const errSecond = await getContributionGraph('failing-user-1', { cacheTtlMs: 60_000 });
+    expect(errFirst.isFallback).toBe(true);
+    expect(errSecond.isFallback).toBe(true);
+    expect(failSpy).toHaveBeenCalledTimes(1);
   });
 
   it('parses valid API responses and falls back cleanly on network errors', async () => {

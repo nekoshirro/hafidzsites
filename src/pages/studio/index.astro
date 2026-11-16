@@ -12,7 +12,7 @@ export const prerender = false;
 const repo = getRepository(Astro.locals);
 const hasR2 = Boolean(getMediaBucket(Astro.locals));
 const [profile, posts, songs, devices, projects] = await Promise.all([
-  repo.getProfile(),
+  repo.getProfile({ includeLists: false }),
   repo.listPosts({ includeDrafts: true }),
   repo.listSongs(),
   repo.listDevices(),
@@ -25,17 +25,20 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
   : 'profile';
 ---
 
-<BaseLayout title="Studio" profile={profile} activeNav="studio">
+<BaseLayout title="Studio" profile={profile} activeNav="studio" noindex={true}>
   <div class="col page">
-    <h1 class="page-h reveal">Studio</h1>
+    <h1 class="page-h">Studio</h1>
 
     <div class="studio-tabs" role="tablist" aria-label="Studio sections">
       <button
+        id="tab-btn-profile"
         class="studio-tab sl ripple"
         type="button"
         role="tab"
         data-tab-btn="profile"
+        aria-controls="tab-panel-profile"
         aria-selected={activeTab === 'profile' ? 'true' : 'false'}
+        tabindex={activeTab === 'profile' ? 0 : -1}
       >
         <span class="ms" aria-hidden="true">
           person
@@ -43,11 +46,14 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
         Profile
       </button>
       <button
+        id="tab-btn-devices"
         class="studio-tab sl ripple"
         type="button"
         role="tab"
         data-tab-btn="devices"
+        aria-controls="tab-panel-devices"
         aria-selected={activeTab === 'devices' ? 'true' : 'false'}
+        tabindex={activeTab === 'devices' ? 0 : -1}
       >
         <span class="ms" aria-hidden="true">
           devices
@@ -55,11 +61,14 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
         Devices ({devices.length})
       </button>
       <button
+        id="tab-btn-projects"
         class="studio-tab sl ripple"
         type="button"
         role="tab"
         data-tab-btn="projects"
+        aria-controls="tab-panel-projects"
         aria-selected={activeTab === 'projects' ? 'true' : 'false'}
+        tabindex={activeTab === 'projects' ? 0 : -1}
       >
         <span class="ms" aria-hidden="true">
           folder
@@ -67,11 +76,14 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
         Projects ({projects.length})
       </button>
       <button
+        id="tab-btn-music"
         class="studio-tab sl ripple"
         type="button"
         role="tab"
         data-tab-btn="music"
+        aria-controls="tab-panel-music"
         aria-selected={activeTab === 'music' ? 'true' : 'false'}
+        tabindex={activeTab === 'music' ? 0 : -1}
       >
         <span class="ms" aria-hidden="true">
           music_note
@@ -79,11 +91,14 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
         Music ({songs.length})
       </button>
       <button
+        id="tab-btn-writing"
         class="studio-tab sl ripple"
         type="button"
         role="tab"
         data-tab-btn="writing"
+        aria-controls="tab-panel-writing"
         aria-selected={activeTab === 'writing' ? 'true' : 'false'}
+        tabindex={activeTab === 'writing' ? 0 : -1}
       >
         <span class="ms" aria-hidden="true">
           edit_note
@@ -94,8 +109,10 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
 
     <!-- PROFILE PANEL -->
     <section
+      id="tab-panel-profile"
       class="studio-panel"
       role="tabpanel"
+      aria-labelledby="tab-btn-profile"
       data-tab-panel="profile"
       hidden={activeTab !== 'profile'}
     >
@@ -134,7 +151,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
         </div>
 
         <div class="cover-field">
-          <span class="av" style="width: 56px; height: 56px;">
+          <span class="av av-md">
             <img
               id="prof-avatar-preview"
               class="av-img"
@@ -148,7 +165,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
               {profile.initials}
             </span>
           </span>
-          <div style="flex: 1; min-width: 0;">
+          <div class="cover-input-wrap">
             <div class="tf">
               <input
                 id="prof-avatar"
@@ -159,13 +176,13 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
                 value={profile.avatar ?? ''}
               />
               <label class="tf-label" for="prof-avatar">
-                Avatar URL or /images/avatar.svg
+                Avatar URL or /images/avatar.jpg
               </label>
             </div>
           </div>
           {
             hasR2 && (
-              <label class="btn btn-outlined sl ripple" style="cursor: pointer;">
+              <label class="btn btn-outlined btn-upload sl ripple">
                 <span class="ms" aria-hidden="true">
                   cloud_upload
                 </span>
@@ -254,7 +271,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
           </div>
         </div>
 
-        <div class="ed-grid-2">
+        <div class="ed-grid-3">
           <div class="tf">
             <input
               id="prof-music-count"
@@ -285,22 +302,21 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
               Home featured projects count
             </label>
           </div>
-        </div>
-
-        <div class="tf">
-          <input
-            id="prof-posts-count"
-            class="tf-in"
-            name="homePostsCount"
-            type="number"
-            min="0"
-            max="20"
-            placeholder=" "
-            value={profile.homePostsCount}
-          />
-          <label class="tf-label" for="prof-posts-count">
-            Home latest posts count
-          </label>
+          <div class="tf">
+            <input
+              id="prof-posts-count"
+              class="tf-in"
+              name="homePostsCount"
+              type="number"
+              min="0"
+              max="20"
+              placeholder=" "
+              value={profile.homePostsCount}
+            />
+            <label class="tf-label" for="prof-posts-count">
+              Home latest posts count
+            </label>
+          </div>
         </div>
 
         <div class="studio-subhead">
@@ -309,7 +325,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
             Add chip
           </button>
         </div>
-        <div id="chips-list" class="ed-fields" style="padding-bottom: 0;"></div>
+        <div id="chips-list" class="ed-fields ed-fields-tight"></div>
 
         <div class="studio-subhead">
           <h2>Social links</h2>
@@ -317,7 +333,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
             Add social
           </button>
         </div>
-        <div id="socials-list" class="ed-fields" style="padding-bottom: 0;"></div>
+        <div id="socials-list" class="ed-fields ed-fields-tight"></div>
 
         <div class="studio-subhead">
           <h2>Footer links</h2>
@@ -325,7 +341,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
             Add link
           </button>
         </div>
-        <div id="footer-links-list" class="ed-fields" style="padding-bottom: 0;"></div>
+        <div id="footer-links-list" class="ed-fields ed-fields-tight"></div>
 
         <p id="profile-err" class="tf-support is-error" hidden></p>
 
@@ -345,14 +361,16 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
           chips: profile.chips,
           socials: profile.socials,
           footerLinks: profile.footerLinks,
-        }).replace(/<\//g, '<\\/')}
+        }).replace(/</g, '\\u003c')}
       />
     </section>
 
     <!-- DEVICES PANEL -->
     <section
+      id="tab-panel-devices"
       class="studio-panel"
       role="tabpanel"
+      aria-labelledby="tab-btn-devices"
       data-tab-panel="devices"
       hidden={activeTab !== 'devices'}
     >
@@ -379,8 +397,10 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
 
     <!-- PROJECTS PANEL -->
     <section
+      id="tab-panel-projects"
       class="studio-panel"
       role="tabpanel"
+      aria-labelledby="tab-btn-projects"
       data-tab-panel="projects"
       hidden={activeTab !== 'projects'}
     >
@@ -407,8 +427,10 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
 
     <!-- MUSIC PANEL -->
     <section
+      id="tab-panel-music"
       class="studio-panel"
       role="tabpanel"
+      aria-labelledby="tab-btn-music"
       data-tab-panel="music"
       hidden={activeTab !== 'music'}
     >
@@ -437,8 +459,10 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
 
     <!-- WRITING PANEL -->
     <section
+      id="tab-panel-writing"
       class="studio-panel"
       role="tabpanel"
+      aria-labelledby="tab-btn-writing"
       data-tab-panel="writing"
       hidden={activeTab !== 'writing'}
     >
@@ -721,12 +745,17 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
   import { formatDuration, parseDurationInput } from '../../lib/format';
 
   // --- Tabs ---
-  const tabBtns = document.querySelectorAll<HTMLButtonElement>('[data-tab-btn]');
+  const tabBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tab-btn]'));
   const tabPanels = document.querySelectorAll<HTMLElement>('[data-tab-panel]');
 
-  function activateTab(tab: string): void {
+  function activateTab(tab: string, focusTab = false): void {
     tabBtns.forEach((b) => {
-      b.setAttribute('aria-selected', String(b.dataset.tabBtn === tab));
+      const selected = b.dataset.tabBtn === tab;
+      b.setAttribute('aria-selected', String(selected));
+      b.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) {
+        b.focus();
+      }
     });
     tabPanels.forEach((p) => {
       p.hidden = p.dataset.tabPanel !== tab;
@@ -736,10 +765,23 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
     window.history.replaceState(window.history.state, '', url);
   }
 
-  tabBtns.forEach((btn) => {
+  tabBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tabBtn;
       if (tab) activateTab(tab);
+    });
+    btn.addEventListener('keydown', (event) => {
+      if (tabBtns.length === 0) return;
+      let nextIdx: number | null = null;
+      if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabBtns.length;
+      else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabBtns.length) % tabBtns.length;
+      else if (event.key === 'Home') nextIdx = 0;
+      else if (event.key === 'End') nextIdx = tabBtns.length - 1;
+      if (nextIdx !== null) {
+        event.preventDefault();
+        const nextTab = tabBtns[nextIdx]?.dataset.tabBtn;
+        if (nextTab) activateTab(nextTab, true);
+      }
     });
   });
 
@@ -763,22 +805,30 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
   }
 
   const seedEl = document.querySelector('#profile-seed-json');
-  const seedData = seedEl?.textContent
-    ? (JSON.parse(seedEl.textContent) as {
-        chips: ChipSeed[];
-        socials: SocialSeed[];
-        footerLinks: FooterSeed[];
-      })
-    : { chips: [], socials: [], footerLinks: [] };
+  let seedData: {
+    chips: ChipSeed[];
+    socials: SocialSeed[];
+    footerLinks: FooterSeed[];
+  } = { chips: [], socials: [], footerLinks: [] };
+  if (seedEl?.textContent) {
+    try {
+      seedData = JSON.parse(seedEl.textContent) as typeof seedData;
+    } catch {
+      seedData = { chips: [], socials: [], footerLinks: [] };
+    }
+  }
 
   const chipsList = document.querySelector<HTMLElement>('#chips-list');
   const socialsList = document.querySelector<HTMLElement>('#socials-list');
   const footerList = document.querySelector<HTMLElement>('#footer-links-list');
+  let fieldUid = 0;
 
   function makeField(label: string, name: string, value: string): HTMLDivElement {
+    const id = `studio-field-${++fieldUid}`;
     const wrap = document.createElement('div');
     wrap.className = 'tf';
     const input = document.createElement('input');
+    input.id = id;
     input.className = 'tf-in';
     input.type = 'text';
     input.placeholder = ' ';
@@ -787,6 +837,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
     input.required = true;
     const lbl = document.createElement('label');
     lbl.className = 'tf-label';
+    lbl.htmlFor = id;
     lbl.textContent = label;
     wrap.append(input, lbl);
     return wrap;
@@ -826,9 +877,11 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
     const grid = document.createElement('div');
     grid.className = 'ed-grid-2';
 
+    const platId = `studio-field-${++fieldUid}`;
     const platWrap = document.createElement('div');
     platWrap.className = 'tf';
     const select = document.createElement('select');
+    select.id = platId;
     select.className = 'tf-in';
     select.dataset.field = 'platform';
     for (const p of PLATFORMS) {
@@ -840,6 +893,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
     }
     const platLbl = document.createElement('label');
     platLbl.className = 'tf-label';
+    platLbl.htmlFor = platId;
     platLbl.textContent = 'Platform';
     platWrap.append(select, platLbl);
 
@@ -872,9 +926,7 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
       makeField('URL or mailto:', 'href', link.href),
     );
     const actions = document.createElement('div');
-    actions.className = 'studio-repeat-actions';
-    actions.style.justifyContent = 'space-between';
-    actions.style.alignItems = 'center';
+    actions.className = 'studio-repeat-actions studio-repeat-actions-split';
 
     const relWrap = document.createElement('label');
     relWrap.className = 'check-row';
@@ -1234,7 +1286,11 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
 
     const editDev = target?.closest<HTMLElement>('[data-edit-device]');
     if (editDev?.dataset.editDevice) {
-      openDeviceDialog(JSON.parse(editDev.dataset.editDevice));
+      try {
+        openDeviceDialog(JSON.parse(editDev.dataset.editDevice));
+      } catch {
+        showSnackbar('Couldn’t open device editor.');
+      }
       return;
     }
 
@@ -1258,7 +1314,11 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
 
     const editProj = target?.closest<HTMLElement>('[data-edit-project]');
     if (editProj?.dataset.editProject) {
-      openProjectDialog(JSON.parse(editProj.dataset.editProject));
+      try {
+        openProjectDialog(JSON.parse(editProj.dataset.editProject));
+      } catch {
+        showSnackbar('Couldn’t open project editor.');
+      }
       return;
     }
 
@@ -1282,7 +1342,11 @@ const activeTab = ['profile', 'devices', 'projects', 'music', 'writing'].include
 
     const editSong = target?.closest<HTMLElement>('[data-edit-song]');
     if (editSong?.dataset.editSong) {
-      openSongDialog(JSON.parse(editSong.dataset.editSong));
+      try {
+        openSongDialog(JSON.parse(editSong.dataset.editSong));
+      } catch {
+        showSnackbar('Couldn’t open song editor.');
+      }
       return;
     }
 

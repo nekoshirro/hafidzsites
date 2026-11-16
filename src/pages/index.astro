@@ -18,7 +18,10 @@ const [profile, publishedPosts] = await Promise.all([
   repo.getProfile(),
   repo.listPosts({ includeDrafts: false }),
 ]);
-const contributionGraph = await getContributionGraph(profile.githubUsername);
+const contributionGraph = await getContributionGraph(profile.githubUsername, {
+  cacheTtlMs: 15 * 60 * 1000,
+  staleTtlMs: 6 * 60 * 60 * 1000,
+});
 
 const latestPosts = publishedPosts.slice(0, Math.max(0, profile.homePostsCount));
 const featuredSongs = profile.songs.slice(0, Math.max(0, profile.homeMusicCount));
@@ -79,21 +82,24 @@ const educationList = profile.education ?? siteConfig.education ?? [];
                   Music
                 </h2>
                 <a class="btn btn-text sec-link sl ripple" href="/music">
-                  Full playlist →
+                  Full playlist
+                  <span class="ms ms-trail" aria-hidden="true">arrow_forward</span>
                 </a>
               </div>
-              <div class="reveal">
+              <ul class="list song-list">
                 {featuredSongs.map((song) => (
-                  <SongRow song={song} />
+                  <li class="row-wrap reveal">
+                    <SongRow song={song} />
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           )
         }
 
         {
           profile.devices.length > 0 && (
-            <section class="sec sec-first" aria-labelledby="devices-h">
+            <section class="sec" aria-labelledby="devices-h">
               <div class="sec-head reveal">
                 <h2 id="devices-h" class="sec-h">
                   Devices
@@ -173,7 +179,8 @@ const educationList = profile.education ?? siteConfig.education ?? [];
                   Projects
                 </h2>
                 <a class="btn btn-text sec-link sl ripple" href="/projects">
-                  All projects →
+                  All projects
+                  <span class="ms ms-trail" aria-hidden="true">arrow_forward</span>
                 </a>
               </div>
               <ul class="list">
@@ -196,7 +203,8 @@ const educationList = profile.education ?? siteConfig.education ?? [];
           <div class="sec-head reveal">
             <h2 id="latest-h" class="sec-h">Latest writing</h2>
             <a class="btn btn-text sec-link sl ripple" href="/blog">
-              All writing →
+              All writing
+              <span class="ms ms-trail" aria-hidden="true">arrow_forward</span>
             </a>
           </div>
           {
