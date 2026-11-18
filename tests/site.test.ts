@@ -50,9 +50,14 @@ describe('siteConfig', () => {
     expect(songTitles).toContain('Kiseki -Miraie-');
   });
 
-  it('renders footer copyright attribution with "Designed with Google Material 3 Expressive"', () => {
+  it('renders footer copyright attribution with "Designed with Google Material 3 Expressive" and subtle total views counter', () => {
     const baseLayout = fs.readFileSync(path.resolve(process.cwd(), 'src/layouts/BaseLayout.astro'), 'utf8');
+    const globalCss = fs.readFileSync(path.resolve(process.cwd(), 'src/styles/global.css'), 'utf8');
     expect(baseLayout).toContain('Designed with Google Material 3 Expressive');
     expect(baseLayout).not.toContain('Designed by Google Material 3 Expressive');
+    expect(baseLayout).toContain('class="foot-views"');
+    expect(baseLayout).toContain("'visibility'");
+    expect(globalCss).toMatch(/\.foot-views-num\s*\{[\s\S]*?font-variant-numeric:\s*tabular-nums/);
+    expect(globalCss).not.toMatch(/transition:\s*all\b/);
   });
 });

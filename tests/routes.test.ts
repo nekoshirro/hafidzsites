@@ -122,9 +122,10 @@ describe('API endpoints authorization, validation, and CRUD', () => {
   it('reports health status cleanly', async () => {
     const res = await healthGet(makeContext({ url: 'http://localhost/api/health' }));
     expect(res.status).toBe(200);
-    const json = (await res.json()) as { ok: boolean; storage: string };
+    const json = (await res.json()) as { ok: boolean; storage: string; views?: string };
     expect(json.ok).toBe(true);
     expect(json.storage).toBe('memory');
+    expect(['d1', 'kv', 'memory']).toContain(json.views);
   });
 
   it('rejects unauthenticated and cross-site mutations', async () => {

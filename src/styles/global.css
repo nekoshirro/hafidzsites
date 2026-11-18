@@ -1760,20 +1760,47 @@ img {
   display: flex;
 }
 
-.foot-copy {
-  color: var(--md-sys-color-on-surface-variant);
+.foot-meta {
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px 16px;
+  display: flex;
+}
+
+.foot-views {
+  color: var(--md-sys-color-on-surface-variant);
+  align-items: center;
+  gap: 4px;
   margin: 0;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  display: inline-flex;
+}
+
+.foot-views-ic {
+  font-size: 1rem;
+}
+
+.foot-views-num {
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.foot-copy {
+  color: var(--md-sys-color-on-surface-variant);
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   display: flex;
 }
 
 .foot-copy-ic {
   width: 15px;
   height: 15px;
+  margin-top: 2px;
   flex: none;
   display: inline-block;
 }

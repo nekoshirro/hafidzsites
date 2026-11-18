@@ -7,6 +7,11 @@ type PortfolioEnv = {
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
   SESSION_SECRET?: string;
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
+  KV_REST_API_URL?: string;
+  KV_REST_API_TOKEN?: string;
+  SITE_VIEWS_KEY?: string;
 };
 
 declare namespace App {

@@ -186,11 +186,40 @@ describe('MemoryPortfolioRepository', () => {
     expect((await repo.updateProject(project.id, { featured: true }))?.featured).toBe(true);
     expect(await repo.deleteProject(project.id)).toBe(true);
   });
+
+  it('tracks cumulative site views and never resets on profile updates', async () => {
+    const repo = new MemoryPortfolioRepository();
+    expect(await repo.getTotalViews()).toBe(0);
+    expect(await repo.incrementTotalViews()).toBe(1);
+    expect(await repo.incrementTotalViews()).toBe(2);
+
+    await repo.updateProfile({
+      wordmark: 'Updated',
+      description: 'Desc',
+      footerDomain: 'example.dev',
+      avatar: '',
+      initials: 'UP',
+      greeting: 'Hi.',
+      bio: 'Bio.',
+      githubUsername: '',
+      homeMusicCount: 1,
+      homePostsCount: 2,
+      homeProjectsCount: 3,
+      chips: [],
+      socials: [],
+      footerLinks: [],
+    });
+
+    expect(await repo.getTotalViews()).toBe(2);
+    expect(await repo.incrementTotalViews()).toBe(3);
+  });
 });
 
 describe('D1PortfolioRepository with SQLite migrations', () => {
   const migrationPath = path.resolve(process.cwd(), 'migrations', '0001_initial.sql');
+  const viewsMigrationPath = path.resolve(process.cwd(), 'migrations', '0002_site_views.sql');
   const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+  const viewsMigrationSql = fs.readFileSync(viewsMigrationPath, 'utf8');
 
   it('auto-creates schema on an empty D1 database when migrations were not applied yet', async () => {
     const emptyDb = createSqliteD1('');
@@ -315,5 +344,100 @@ describe('D1PortfolioRepository with SQLite migrations', () => {
     );
     expect(await repo.deleteProject(proj.id)).toBe(true);
     expect(await repo.updateProject('missing', { title: 'x' })).toBeNull();
+  });
+
+  it('persists cumulative total views in D1 without ever resetting across migrations, seeding, or profile edits', async () => {
+    const combinedSql = `${migrationSql}\n${viewsMigrationSql}`;
+    const db = createSqliteD1(combinedSql);
+    const repo = new D1PortfolioRepository(db);
+
+    expect(await repo.getTotalViews()).toBe(0);
+    expect(await repo.incrementTotalViews()).toBe(1);
+    expect(await repo.incrementTotalViews()).toBe(2);
+
+    // Re-running migration SQL and profile updates must preserve cumulative view count
+    await db.exec(viewsMigrationSql);
+    await repo.updateProfile({
+      wordmark: 'Persisted',
+      description: 'D1',
+      footerDomain: 'hafidz.is-a.dev',
+      avatar: '',
+      initials: 'HM',
+      greeting: 'Hi.',
+      bio: 'Bio.',
+      githubUsername: 'nekoshirro',
+      homeMusicCount: 1,
+      homePostsCount: 2,
+      homeProjectsCount: 3,
+      chips: [],
+      socials: [],
+      footerLinks: [],
+    });
+    expect(await repo.getTotalViews()).toBe(2);
+    expect(await repo.incrementTotalViews()).toBe(3);
+
+    // Existing 0001-only DB (site_profile seeded, site_metrics missing) auto-creates site_metrics safely
+    const legacyDb = createSqliteD1(migrationSql);
+    const legacyRepo = new D1PortfolioRepository(legacyDb);
+    await legacyRepo.getProfile();
+    expect(await legacyRepo.getTotalViews()).toBe(0);
+    expect(await legacyRepo.incrementTotalViews()).toBe(1);
+    expect(await legacyRepo.incrementTotalViews()).toBe(2);
+
+    // Calling incrementTotalViews() directly on a 0001-only DB without calling getTotalViews() first
+    const legacyDbDirect = createSqliteD1(migrationSql);
+    const legacyRepoDirect = new D1PortfolioRepository(legacyDbDirect);
+    await legacyRepoDirect.getProfile();
+    expect(await legacyRepoDirect.incrementTotalViews()).toBe(1);
+    expect(await legacyRepoDirect.getTotalViews()).toBe(1);
+
+    // Concurrent first increments on an empty DB must initialize and increment atomically
+    const freshEmptyDb = createSqliteD1('');
+    const freshRepo = new D1PortfolioRepository(freshEmptyDb);
+    const [v1, v2] = await Promise.all([
+      freshRepo.incrementTotalViews(),
+      freshRepo.incrementTotalViews(),
+    ]);
+    expect([v1, v2].sort((a, b) => a - b)).toEqual([1, 2]);
+    expect(await freshRepo.getTotalViews()).toBe(2);
+
+    // Wrapped D1 error (cause: no such table) also triggers safe schema creation
+    const wrappedLegacyDb = createSqliteD1(migrationSql);
+    const origPrepare = wrappedLegacyDb.prepare.bind(wrappedLegacyDb);
+    const wrappedDb = {
+      ...wrappedLegacyDb,
+      prepare(query: string) {
+        const stmt = origPrepare(query);
+        const wrapFirst = stmt.first.bind(stmt);
+        return {
+          ...stmt,
+          bind(...values: unknown[]) {
+            const bound = stmt.bind(...values);
+            const origBoundFirst = bound.first.bind(bound);
+            return {
+              ...bound,
+              async first<T = unknown>(colName?: string) {
+                try {
+                  return colName ? await origBoundFirst<T>(colName) : await origBoundFirst<T>();
+                } catch (err) {
+                  throw new Error('D1_ERROR', { cause: err });
+                }
+              },
+            };
+          },
+          async first<T = unknown>(colName?: string) {
+            try {
+              return colName ? await wrapFirst<T>(colName) : await wrapFirst<T>();
+            } catch (err) {
+              throw new Error('D1_ERROR', { cause: err });
+            }
+          },
+        };
+      },
+    } as unknown as D1Database;
+    const wrappedRepo = new D1PortfolioRepository(wrappedDb);
+    await wrappedRepo.getProfile();
+    expect(await wrappedRepo.incrementTotalViews()).toBe(1);
+    expect(await wrappedRepo.getTotalViews()).toBe(1);
   });
 });

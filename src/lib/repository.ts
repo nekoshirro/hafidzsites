@@ -160,6 +160,9 @@ export interface PortfolioRepository {
   createProject(input: ProjectInput): Promise<ProjectRecord>;
   updateProject(id: string, input: Partial<ProjectInput>): Promise<ProjectRecord | null>;
   deleteProject(id: string): Promise<boolean>;
+
+  getTotalViews(): Promise<number>;
+  incrementTotalViews(): Promise<number>;
 }
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -329,6 +332,21 @@ function mapProjectRow(row: ProjectRow): ProjectRecord {
 
 const seededDatabases = new WeakSet<D1Database>();
 const seedingPromises = new WeakMap<D1Database, Promise<void>>();
+const metricsEnsuredDatabases = new WeakSet<D1Database>();
+const metricsEnsurePromises = new WeakMap<D1Database, Promise<void>>();
+
+function isMissingTableError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if (/no such table/i.test(err.message)) return true;
+  const cause = (err as { cause?: unknown }).cause;
+  return cause instanceof Error && /no such table/i.test(cause.message);
+}
+
+const SITE_METRICS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS site_metrics (
+    key TEXT PRIMARY KEY,
+    value INTEGER NOT NULL DEFAULT 0 CHECK (value >= 0),
+    updated_at TEXT NOT NULL
+  )`;
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS site_profile (
@@ -399,6 +417,7 @@ const SCHEMA_STATEMENTS = [
     updated_at TEXT NOT NULL
   )`,
   'CREATE INDEX IF NOT EXISTS idx_projects_position ON projects (position ASC, created_at ASC)',
+  SITE_METRICS_TABLE_SQL,
 ];
 
 /**
@@ -1055,6 +1074,86 @@ export class D1PortfolioRepository implements PortfolioRepository {
     const res = await this.db.prepare('DELETE FROM projects WHERE id = ?').bind(id).run();
     return (res.meta?.changes ?? 0) > 0;
   }
+
+  private async ensureMetricsSchema(): Promise<void> {
+    if (metricsEnsuredDatabases.has(this.db)) {
+      return;
+    }
+
+    const inFlight = metricsEnsurePromises.get(this.db);
+    if (inFlight) {
+      await inFlight;
+      return;
+    }
+
+    const runEnsure = (async () => {
+      await this.db.prepare(SITE_METRICS_TABLE_SQL).run();
+      await this.db
+        .prepare(
+          `INSERT OR IGNORE INTO site_metrics (key, value, updated_at)
+           VALUES ('total_views', 0, ?)`,
+        )
+        .bind('1970-01-01T00:00:00.000Z')
+        .run();
+      metricsEnsuredDatabases.add(this.db);
+    })().finally(() => {
+      metricsEnsurePromises.delete(this.db);
+    });
+
+    metricsEnsurePromises.set(this.db, runEnsure);
+    await runEnsure;
+  }
+
+  async getTotalViews(): Promise<number> {
+    const readCount = async (): Promise<number> => {
+      const row = await this.db
+        .prepare('SELECT value FROM site_metrics WHERE key = ?')
+        .bind('total_views')
+        .first<{ value: number }>();
+      return typeof row?.value === 'number' ? row.value : 0;
+    };
+
+    try {
+      return await readCount();
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        await this.ensureMetricsSchema();
+        return await readCount();
+      }
+      throw err;
+    }
+  }
+
+  async incrementTotalViews(): Promise<number> {
+    const now = new Date().toISOString();
+    const runIncrement = async (): Promise<number> => {
+      const row = await this.db
+        .prepare(
+          `INSERT INTO site_metrics (key, value, updated_at)
+           VALUES ('total_views', 1, ?)
+           ON CONFLICT(key) DO UPDATE SET
+             value = site_metrics.value + 1,
+             updated_at = excluded.updated_at
+           RETURNING value`,
+        )
+        .bind(now)
+        .first<{ value: number }>();
+      if (typeof row?.value === 'number') {
+        return row.value;
+      }
+      return this.getTotalViews();
+    };
+
+    try {
+      return await runIncrement();
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        await this.ensureMetricsSchema();
+        return await runIncrement();
+      }
+      throw err;
+    }
+  }
 }
 
 /**
@@ -1067,6 +1166,7 @@ export class MemoryPortfolioRepository implements PortfolioRepository {
   private songs: SongRecord[];
   private devices: DeviceRecord[];
   private projects: ProjectRecord[];
+  private totalViews = 0;
 
   constructor() {
     const now = new Date().toISOString();
@@ -1388,5 +1488,14 @@ export class MemoryPortfolioRepository implements PortfolioRepository {
     const before = this.projects.length;
     this.projects = this.projects.filter((p) => p.id !== id);
     return this.projects.length < before;
+  }
+
+  async getTotalViews(): Promise<number> {
+    return this.totalViews;
+  }
+
+  async incrementTotalViews(): Promise<number> {
+    this.totalViews += 1;
+    return this.totalViews;
   }
 }

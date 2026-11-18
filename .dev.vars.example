@@ -5,3 +5,11 @@
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=replace-with-a-strong-password
 SESSION_SECRET=replace-with-a-random-32-plus-char-secret-key
+
+# Optional persistent Redis/KV REST store for stateless SSR hosts (e.g., Vercel).
+# Accepts Upstash Redis REST or Vercel Marketplace Redis/KV env vars:
+# UPSTASH_REDIS_REST_URL=https://your-db.upstash.io
+# UPSTASH_REDIS_REST_TOKEN=your-rest-token
+# KV_REST_API_URL=https://your-db.upstash.io
+# KV_REST_API_TOKEN=your-rest-token
+# SITE_VIEWS_KEY=portfolio:site:total_views
